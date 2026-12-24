@@ -11,8 +11,9 @@ use crate::application::AppServices;
 use crate::domain::jobs::{JobType, ReminderFirePayload};
 use crate::domain::reminders::Reminder;
 use crate::interface::channels::message::Target;
+use crate::interface::channels::render::plain::html_to_plain;
 use crate::jobs::{JobContext, JobError, JobHandler};
-use crate::utils::{html_escape, strip_html};
+use crate::utils::html_escape;
 
 pub struct ReminderFireHandler {
     services: AppServices,
@@ -137,7 +138,7 @@ impl ReminderFireHandler {
             &tz,
             reminder.recurrence.as_str(),
         );
-        let plain = strip_html(&html);
+        let plain = html_to_plain(&html);
         // A room that is no address, the web UI, or an unconfigured channel has
         // nothing to deliver to externally; the reminder falls back to web (SSE
         // outbox event) and counts as delivered.

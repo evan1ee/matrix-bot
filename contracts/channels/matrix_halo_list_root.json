@@ -1,0 +1,20 @@
+{
+  "type": "m.room.message",
+  "event_id": "$halo1:example.org",
+  "sender": "@alice:example.org",
+  "origin_server_ts": 1700000000000,
+  "content": {
+    "msgtype": "m.text",
+    "body": "📝 To-do: Weekend\n• Buy milk",
+    "m.mentions": {},
+    "one.mbm.halo.interactive": {
+      "kind": "organize.list",
+      "v": 1,
+      "data": {
+        "title": "Weekend",
+        "mode": "todo",
+        "items": [{ "id": "abc234", "text": "Buy milk" }]
+      }
+    }
+  }
+}

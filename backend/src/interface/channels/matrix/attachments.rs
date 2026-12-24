@@ -385,7 +385,7 @@ pub async fn handle_attachment(
         }
     };
 
-    let plain_text = crate::utils::strip_html(&reply_html);
+    let plain_text = crate::interface::channels::render::plain::html_to_plain(&reply_html);
     let sent_eid = stage_indicator
         .finish_with_reply(&plain_text, &reply_html)
         .await;
