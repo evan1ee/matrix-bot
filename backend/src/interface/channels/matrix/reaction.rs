@@ -435,7 +435,7 @@ async fn send_reaction(room: &Room, target_event_id: &EventId, emoji: &str) {
 }
 
 async fn send_reply(room: &Room, html: &str) -> Option<matrix_sdk::ruma::OwnedEventId> {
-    let plain = crate::utils::strip_html(html);
+    let plain = crate::interface::channels::render::plain::html_to_plain(html);
     let content = RoomMessageEventContent::text_html(&plain, html);
     match room.send(content).await {
         Ok(resp) => Some(resp.response.event_id),

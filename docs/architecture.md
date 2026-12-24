@@ -160,7 +160,7 @@ jobs / outbox ─► ChannelRegistry::send(OutgoingMessage) ─► the target ch
 1. **Format Normalization (`render/`):**
    - Application modules author messages using a clean, semantic HTML subset (`<b>`, `<code>`, `<blockquote>`, `<a>`, `<pre>`, `<ul>`/`<li>`).
    - Adapters normalize this representation for their medium:
-     - **Matrix:** Native HTML with `html_escape()`, clean plain-text fallback via `strip_html()`, and MSC3245 audio bubbles for speech.
+     - **Matrix:** Native HTML with `html_escape()`, a structured plain-text body via `render/plain.rs` (blocks, list markers, link addresses; `strip_html()` only flattens and is for incoming or spoken text), and MSC3245 audio bubbles for speech.
      - **Discord:** Converted to Markdown via `render/markdown.rs` (rich embeds, tabular codeblocks, empty `allowed_mentions` to prevent mention spam).
      - **Telegram:** Converted to Telegram HTML via `render/telegram_html.rs` (strips unsupported tags, preserves formatting, splits messages > 4096 characters).
      - **Email:** Rendered as `multipart/alternative` via `render/email.rs` (plain text + sanitized HTML, action buttons converted to numbered lists).

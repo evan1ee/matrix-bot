@@ -5,6 +5,7 @@
 //! the transaction id, so a resend after a crash within one session is
 //! deduplicated by the homeserver.
 
+use crate::interface::channels::render::plain::html_to_plain;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -74,7 +75,7 @@ impl DeliverySink for ChannelSink {
                     .authorize_delivery(&delivery.event.account_id, &address)
                     .await?;
                 Content {
-                    plain: alert.plain_body,
+                    plain: html_to_plain(&alert.html_body),
                     html: Some(alert.html_body),
                     ..Content::default()
                 }

@@ -126,7 +126,7 @@ pub fn register_verification_handlers(client: &Client, policy: VerificationPolic
             };
 
             let content = matrix_sdk::ruma::events::room::message::RoomMessageEventContent::text_html(
-                crate::utils::strip_html(&reply),
+                crate::interface::channels::render::plain::html_to_plain(&reply),
                 reply.clone(),
             );
             if let Err(err) = room.send(content).await {

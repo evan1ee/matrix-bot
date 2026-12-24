@@ -2,7 +2,7 @@
 
 Reviewed: `matrix-bot` `master` at `1e256a8` (GitHub mirror) and `../halo` `refactor/deep-review` at `23c69710`.
 Method: reading code only. Nothing was built, run or sent to a homeserver.
-Status: findings 1–3 fixed on `fix/halo-inbound`; the text below describes the code before that.
+Status: findings 1–4 fixed on `fix/halo-inbound`; the text below describes the code before that.
 
 ## Summary
 

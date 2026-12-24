@@ -13,7 +13,7 @@ use tracing::error;
 
 /// Sends an HTML reply, returning the event id when it was accepted.
 pub async fn send_html(room: &Room, html: &str) -> Option<OwnedEventId> {
-    let plain = crate::utils::strip_html(html);
+    let plain = crate::interface::channels::render::plain::html_to_plain(html);
     let content = RoomMessageEventContent::text_html(&plain, html);
     match room.send(content).await {
         Ok(resp) => Some(resp.response.event_id),

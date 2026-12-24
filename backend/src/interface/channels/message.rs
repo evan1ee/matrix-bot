@@ -5,7 +5,7 @@
 use crate::domain::accounts::AccountId;
 use crate::domain::channels::{Channel, ConversationAddress, PlatformIdentity};
 use crate::domain::chat::QuotedMessage;
-use crate::utils::strip_html;
+use crate::interface::channels::render::plain::html_to_plain;
 
 /// Opaque, adapter-minted handle to a message on its platform.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -72,11 +72,11 @@ pub struct Content {
 }
 
 impl Content {
-    /// `plain` is derived with `strip_html`.
+    /// `plain` is derived with `html_to_plain`.
     pub fn html(html: impl Into<String>) -> Self {
         let html = html.into();
         Self {
-            plain: strip_html(&html),
+            plain: html_to_plain(&html),
             html: Some(html),
             ..Self::default()
         }
