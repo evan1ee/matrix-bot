@@ -1,4 +1,5 @@
 use matrix_sdk::{
+    event_handler::RawEvent,
     room::Room,
     ruma::events::room::message::{MessageType, OriginalSyncRoomMessageEvent},
     Client, RoomMemberships, RoomState,
@@ -50,59 +51,67 @@ pub fn register_handlers(
         config.stt_model.clone(),
     );
     let ai_config = config.ai.clone();
-    client.add_event_handler(move |ev: OriginalSyncRoomMessageEvent, room: Room| {
-        let own_id = bot_user_id.clone();
-        let inbound = inbound.clone();
-        let db = db.clone();
-        let services = services.clone();
-        let ocr_client = ocr_client.clone();
-        let voice_config = voice_config.clone();
-        let stt_client = stt_client.clone();
-        let ai_config = ai_config.clone();
+    client.add_event_handler(
+        move |ev: OriginalSyncRoomMessageEvent, room: Room, raw: RawEvent| {
+            let own_id = bot_user_id.clone();
+            let inbound = inbound.clone();
+            let db = db.clone();
+            let services = services.clone();
+            let ocr_client = ocr_client.clone();
+            let voice_config = voice_config.clone();
+            let stt_client = stt_client.clone();
+            let ai_config = ai_config.clone();
 
-        async move {
-            if room.state() != RoomState::Joined
-                || ev.sender == own_id
-                || crate::interface::channels::matrix::inbound::is_edit_replacement(
-                    &ev.content.relates_to,
-                )
-            {
-                return;
-            }
-
-            let is_direct = match room.members(RoomMemberships::JOIN).await {
-                Ok(members) if members.len() == 2 => {
-                    members.iter().any(|m| m.user_id() == own_id)
-                        && members.iter().any(|m| m.user_id() == ev.sender)
-                }
-                Ok(_) => false,
-                Err(_) => room.is_direct().await.unwrap_or(false),
-            };
-
-            match &ev.content.msgtype {
-                MessageType::Image(_) | MessageType::Audio(_) => {
-                    crate::interface::channels::matrix::attachments::handle_attachment(
-                        &ev,
-                        &room,
-                        &own_id,
-                        is_direct,
-                        &db,
-                        &services,
-                        &ai_config,
-                        &ocr_client,
-                        &voice_config,
-                        &stt_client,
+            async move {
+                if room.state() != RoomState::Joined
+                    || ev.sender == own_id
+                    || crate::interface::channels::matrix::inbound::is_edit_replacement(
+                        &ev.content.relates_to,
                     )
-                    .await;
+                {
+                    return;
                 }
-                MessageType::Text(_) => {
-                    crate::interface::channels::matrix::inbound::handle_text(
-                        &ev, &room, &own_id, is_direct, &inbound, &db, &services,
-                    )
-                    .await;
+
+                let is_direct = match room.members(RoomMemberships::JOIN).await {
+                    Ok(members) if members.len() == 2 => {
+                        members.iter().any(|m| m.user_id() == own_id)
+                            && members.iter().any(|m| m.user_id() == ev.sender)
+                    }
+                    Ok(_) => false,
+                    Err(_) => room.is_direct().await.unwrap_or(false),
+                };
+
+                match &ev.content.msgtype {
+                    MessageType::Image(_) | MessageType::Audio(_) => {
+                        crate::interface::channels::matrix::attachments::handle_attachment(
+                            &ev,
+                            &room,
+                            &own_id,
+                            is_direct,
+                            &db,
+                            &services,
+                            &ai_config,
+                            &ocr_client,
+                            &voice_config,
+                            &stt_client,
+                        )
+                        .await;
+                    }
+                    // A Halo object's text is the fallback for other clients, not
+                    // something said to the bot: never a command or an AI prompt.
+                    MessageType::Text(_)
+                        if !crate::interface::channels::matrix::inbound::is_halo_object(
+                            raw.get(),
+                        ) =>
+                    {
+                        crate::interface::channels::matrix::inbound::handle_text(
+                            &ev, &room, &own_id, is_direct, &inbound, &db, &services,
+                        )
+                        .await;
+                    }
+                    _ => {}
                 }
-                _ => {}
             }
-        }
-    });
+        },
+    );
 }

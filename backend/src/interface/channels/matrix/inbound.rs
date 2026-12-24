@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use matrix_sdk::{
     room::Room,
-    ruma::events::room::message::{MessageType, OriginalSyncRoomMessageEvent},
+    ruma::events::room::message::{
+        MessageType, OriginalSyncRoomMessageEvent, Relation, RoomMessageEventContent,
+    },
     ruma::UserId,
 };
 use tracing::{error, info};
@@ -78,6 +80,29 @@ pub(crate) fn to_inbound(
     (message, text)
 }
 
+/// The content key of a Halo Interactive Message (a list, ledger, card, …).
+const HALO_INTERACTIVE_KEY: &str = "one.mbm.halo.interactive";
+
+/// Whether this event JSON carries a Halo object. The typed message content
+/// drops unknown fields, so this reads the raw (decrypted) event.
+pub(crate) fn is_halo_object(event_json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(event_json)
+        .is_ok_and(|event| event["content"].get(HALO_INTERACTIVE_KEY).is_some())
+}
+
+/// Whether `m.mentions` addresses the bot, for a client whose mention text is a
+/// display name. Replies are excluded: clients list the replied-to sender there,
+/// so every reply to the bot would otherwise count as a mention.
+pub(crate) fn mentions_bot(content: &RoomMessageEventContent, own_id: &UserId) -> bool {
+    !matches!(
+        content.relates_to,
+        Some(Relation::Reply(_) | Relation::Thread(_))
+    ) && content
+        .mentions
+        .as_ref()
+        .is_some_and(|mentions| mentions.user_ids.contains(own_id))
+}
+
 /// Returns true when the Matrix message event is an edit (`m.replace`) of an earlier message.
 pub(crate) fn is_edit_replacement<C>(
     relates_to: &Option<matrix_sdk::ruma::events::room::message::Relation<C>>,
@@ -123,13 +148,14 @@ pub async fn handle_text(
     };
     let formatted_body = text_content.formatted.as_ref().map(|f| f.body.as_str());
 
-    let Some(mut parsed) = CommandParser::parse_or_dm_prompt(
+    let Some(mut parsed) = CommandParser::parse_incoming(
         &text_content.body,
         formatted_body,
         own_id,
         room.room_id().as_str(),
         &sender,
         is_direct,
+        mentions_bot(&ev.content, own_id),
     ) else {
         return;
     };
@@ -372,6 +398,41 @@ mod tests {
     #[test]
     fn a_sender_that_is_no_mxid_is_refused() {
         assert!(matrix_sender("not-an-mxid").is_err());
+    }
+
+    /// A to-do list root as Halo sends it.
+    const HALO_FIXTURE: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../contracts/channels/matrix_halo_list_root.json"
+    ));
+
+    #[test]
+    fn a_halo_object_is_recognised_from_the_raw_event() {
+        assert!(is_halo_object(HALO_FIXTURE));
+        assert!(!is_halo_object(FIXTURE));
+        assert!(!is_halo_object("not json"));
+    }
+
+    #[test]
+    fn m_mentions_addresses_the_bot_except_on_a_reply() {
+        let own = UserId::parse("@bot:example.org").unwrap();
+        let content = |extra: serde_json::Value| -> RoomMessageEventContent {
+            let mut json = serde_json::json!({"msgtype": "m.text", "body": "Helper, hi"});
+            json.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            serde_json::from_value(json).unwrap()
+        };
+        let mention = serde_json::json!({"m.mentions": {"user_ids": ["@bot:example.org"]}});
+        assert!(mentions_bot(&content(mention), &own));
+        assert!(!mentions_bot(&content(serde_json::json!({})), &own));
+        assert!(!mentions_bot(
+            &content(serde_json::json!({
+                "m.mentions": {"user_ids": ["@bot:example.org"]},
+                "m.relates_to": {"m.in_reply_to": {"event_id": "$a:example.org"}}
+            })),
+            &own
+        ));
     }
 
     #[test]

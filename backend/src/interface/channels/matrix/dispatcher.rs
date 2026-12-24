@@ -19,6 +19,19 @@ impl CommandParser {
         room_id: &str,
         sender: &PlatformIdentity,
     ) -> Option<ParsedCommand> {
+        Self::parse(body, formatted_body, own_id, room_id, sender, false)
+    }
+
+    /// `mentioned_by_event` marks the bot as addressed even when the text does
+    /// not name it.
+    fn parse(
+        body: &str,
+        formatted_body: Option<&str>,
+        own_id: &UserId,
+        room_id: &str,
+        sender: &PlatformIdentity,
+        mentioned_by_event: bool,
+    ) -> Option<ParsedCommand> {
         let (quoted, prompt) = crate::interface::channels::matrix::quote::extract_quote_and_prompt(
             body,
             formatted_body,
@@ -41,7 +54,7 @@ impl CommandParser {
             || contains_word_mention_ci(prompt_trimmed, &short_mention)
             || strip_leading_localpart_mention(prompt_trimmed, localpart).is_some();
 
-        let is_mentioned = is_plain_mentioned || is_html_mentioned;
+        let is_mentioned = is_plain_mentioned || is_html_mentioned || mentioned_by_event;
         let is_command_prefix = prompt_trimmed.starts_with('!') || prompt_trimmed.starts_with('/');
 
         if !is_command_prefix && !is_mentioned {
@@ -126,6 +139,23 @@ impl CommandParser {
         } else {
             None
         }
+    }
+
+    /// [`Self::parse_or_dm_prompt`] for a live event, which may also address the
+    /// bot through `m.mentions`. A direct message is addressed already.
+    pub fn parse_incoming(
+        body: &str,
+        formatted_body: Option<&str>,
+        own_id: &UserId,
+        room_id: &str,
+        sender: &PlatformIdentity,
+        is_direct: bool,
+        mentioned_by_event: bool,
+    ) -> Option<ParsedCommand> {
+        if mentioned_by_event && !is_direct {
+            return Self::parse(body, formatted_body, own_id, room_id, sender, true);
+        }
+        Self::parse_or_dm_prompt(body, formatted_body, own_id, room_id, sender, is_direct)
     }
 
     pub fn is_ai_prompt_command(parsed: &ParsedCommand) -> bool {

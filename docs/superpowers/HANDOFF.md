@@ -26,6 +26,13 @@ The gates in [`AGENTS.md`](../../AGENTS.md) §8 were green when those fixes land
 
 ## 4. Remaining work
 
+### Halo client integration
+
+[`reviews/2026-12-23-halo-integration-review.md`](reviews/2026-12-23-halo-integration-review.md): findings 1–3 are fixed on `fix/halo-inbound`. Open: finding 4 (plain-text replies, needed before Halo removes `HaloBotRendering`), finding 5 (Halo side) and the protocol proposals, which need a design and approval.
+
+- Ruling: a Halo object message is dropped even if it mentions the bot — its text is generated fallback — cost if wrong: an assignment to the bot gets no answer.
+- Ruling: `m.mentions` is ignored on replies — it cannot be told apart from the automatic reply mention — cost if wrong: a reply mentioning the bot by display name is missed.
+
 ### Track 1: Production cutover (operator, user-gated)
 
 Follow `docs/superpowers/runbooks/postgres-foundation-cutover.md` in sequence:

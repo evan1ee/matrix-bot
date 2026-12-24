@@ -214,6 +214,12 @@ pub async fn resolve_untracked_target(
                 }
             }
 
+            // Matching by text is a guess, so it is made only for the bot's
+            // own messages: someone else mentioning a task names nothing.
+            if msg.sender != room.own_user_id() {
+                return None;
+            }
+
             match msg.content.msgtype {
                 MessageType::Text(ref t) => {
                     let f = t
@@ -254,63 +260,20 @@ pub async fn resolve_untracked_target(
                     1
                 }
             });
-            for rem in &reminders {
-                if body.contains(&rem.message) || lower.contains(&rem.message.to_lowercase()) {
-                    let _ = record_target(
-                        pool,
-                        target_event_id,
-                        room_id_str,
-                        "reminder",
-                        rem.id,
-                        owner_id,
-                        &rem.message,
-                    )
-                    .await;
-                    info!(
-                        "Resolved untracked reminder #{} ({}) for event {}",
-                        rem.id, rem.message, target_event_id
-                    );
-                    return Some(BotMessageTarget {
+            match match_by_text(&body, &reminders, |r| &r.message) {
+                TextMatch::One(rem) => {
+                    let target = BotMessageTarget {
                         event_id: target_event_id.to_string(),
                         room_id: room_id_str.to_string(),
                         entity_type: "reminder".to_string(),
                         entity_id: rem.id,
                         owner_id: *owner_id,
                         title: rem.message.clone(),
-                    });
+                    };
+                    return Some(remember(pool, target).await);
                 }
-            }
-            let in_room_pending: Vec<_> = reminders
-                .iter()
-                .filter(|r| {
-                    r.room_id == room_id_str
-                        && r.status == crate::domain::reminders::ReminderStatus::Pending
-                })
-                .collect();
-            if in_room_pending.len() == 1 {
-                let rem = in_room_pending[0];
-                let _ = record_target(
-                    pool,
-                    target_event_id,
-                    room_id_str,
-                    "reminder",
-                    rem.id,
-                    owner_id,
-                    &rem.message,
-                )
-                .await;
-                info!(
-                    "Resolved single pending reminder #{} for event {}",
-                    rem.id, target_event_id
-                );
-                return Some(BotMessageTarget {
-                    event_id: target_event_id.to_string(),
-                    room_id: room_id_str.to_string(),
-                    entity_type: "reminder".to_string(),
-                    entity_id: rem.id,
-                    owner_id: *owner_id,
-                    title: rem.message.clone(),
-                });
+                TextMatch::Ambiguous => return None,
+                TextMatch::None => {}
             }
         }
     }
@@ -323,65 +286,69 @@ pub async fn resolve_untracked_target(
         .await
         {
             todos.sort_by_key(|t| if !t.completed { 0 } else { 1 });
-            for todo in &todos {
-                if body.contains(&todo.text) || lower.contains(&todo.text.to_lowercase()) {
-                    let _ = record_target(
-                        pool,
-                        target_event_id,
-                        room_id_str,
-                        "todo",
-                        todo.id,
-                        owner_id,
-                        &todo.text,
-                    )
-                    .await;
-                    info!(
-                        "Resolved untracked todo #{} ({}) for event {}",
-                        todo.id, todo.text, target_event_id
-                    );
-                    return Some(BotMessageTarget {
-                        event_id: target_event_id.to_string(),
-                        room_id: room_id_str.to_string(),
-                        entity_type: "todo".to_string(),
-                        entity_id: todo.id,
-                        owner_id: *owner_id,
-                        title: todo.text.clone(),
-                    });
-                }
-            }
-            let in_room_open: Vec<_> = todos
-                .iter()
-                .filter(|t| t.room_id == room_id_str && !t.completed)
-                .collect();
-            if in_room_open.len() == 1 {
-                let todo = in_room_open[0];
-                let _ = record_target(
-                    pool,
-                    target_event_id,
-                    room_id_str,
-                    "todo",
-                    todo.id,
-                    owner_id,
-                    &todo.text,
-                )
-                .await;
-                info!(
-                    "Resolved single open todo #{} for event {}",
-                    todo.id, target_event_id
-                );
-                return Some(BotMessageTarget {
+            if let TextMatch::One(todo) = match_by_text(&body, &todos, |t| &t.text) {
+                let target = BotMessageTarget {
                     event_id: target_event_id.to_string(),
                     room_id: room_id_str.to_string(),
                     entity_type: "todo".to_string(),
                     entity_id: todo.id,
                     owner_id: *owner_id,
                     title: todo.text.clone(),
-                });
+                };
+                return Some(remember(pool, target).await);
             }
         }
     }
 
     None
+}
+
+/// Records a resolved target so the next reaction on the message finds it.
+async fn remember(pool: &DbPool, target: BotMessageTarget) -> BotMessageTarget {
+    let _ = record_target(
+        pool,
+        &target.event_id,
+        &target.room_id,
+        &target.entity_type,
+        target.entity_id,
+        &target.owner_id,
+        &target.title,
+    )
+    .await;
+    tracing::info!(
+        "Resolved untracked {} #{} for event {}",
+        target.entity_type,
+        target.entity_id,
+        target.event_id
+    );
+    target
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum TextMatch<'a, T> {
+    None,
+    One(&'a T),
+    /// The message names different items, so none can be picked.
+    Ambiguous,
+}
+
+/// The item whose text `body` contains. Items with the same text (a recurring
+/// series) count as one, and the first of them wins.
+fn match_by_text<'a, T>(body: &str, items: &'a [T], text: impl Fn(&T) -> &str) -> TextMatch<'a, T> {
+    let body = body.to_lowercase();
+    let mut found = items.iter().filter(|item| {
+        let text = text(item).to_lowercase();
+        !text.is_empty() && body.contains(&text)
+    });
+    let Some(first) = found.next() else {
+        return TextMatch::None;
+    };
+    let first_text = text(first).to_lowercase();
+    if found.all(|item| text(item).to_lowercase() == first_text) {
+        TextMatch::One(first)
+    } else {
+        TextMatch::Ambiguous
+    }
 }
 
 /// Attempts to record a target if the reply message indicates an entity was created.
@@ -418,6 +385,29 @@ mod tests {
 
     async fn ensure_account(pool: &DbPool, owner: &AccountId) {
         crate::db::pool::seed_account(pool, owner).await;
+    }
+
+    #[test]
+    fn text_matching_never_guesses() {
+        let items = ["buy milk".to_string(), "call mum".to_string()];
+        let find = |body: &str| match_by_text(body, &items, |s| s.as_str());
+
+        assert_eq!(find("Task: Buy Milk"), TextMatch::One(&items[0]));
+        // The only open item is not picked unless the message names it.
+        assert_eq!(
+            match_by_text("a task for later", &items[..1], |s| s.as_str()),
+            TextMatch::None
+        );
+        assert_eq!(find("tasks: buy milk, call mum"), TextMatch::Ambiguous);
+    }
+
+    #[test]
+    fn repeats_of_one_text_resolve_to_the_first() {
+        let items = [(1, "water plants"), (2, "water plants")];
+        assert_eq!(
+            match_by_text("reminder: water plants", &items, |i| i.1),
+            TextMatch::One(&items[0])
+        );
     }
 
     #[test]
