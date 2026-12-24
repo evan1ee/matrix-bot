@@ -202,14 +202,10 @@ pub fn is_auto_reply(
         .unwrap_or(from_addr)
         .trim()
         .to_ascii_lowercase();
-    if local.starts_with("mailer-daemon")
+    local.starts_with("mailer-daemon")
         || local.starts_with("postmaster")
         || local.starts_with("noreply")
         || local.starts_with("no-reply")
-    {
-        return true;
-    }
-    false
 }
 
 /// Strips email quotes (lines starting with `>`), attribution headers, and signatures.
