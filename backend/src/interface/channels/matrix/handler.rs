@@ -100,9 +100,7 @@ pub fn register_handlers(
                     // A Halo object's text is the fallback for other clients, not
                     // something said to the bot: never a command or an AI prompt.
                     MessageType::Text(_)
-                        if !crate::interface::channels::matrix::inbound::is_halo_object(
-                            raw.get(),
-                        ) =>
+                        if !crate::interface::channels::matrix::halo::is_halo_object(raw.get()) =>
                     {
                         crate::interface::channels::matrix::inbound::handle_text(
                             &ev, &room, &own_id, is_direct, &inbound, &db, &services,

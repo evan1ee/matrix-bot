@@ -51,6 +51,20 @@ pub enum SharedObjectError {
     SamePerson,
 }
 
+/// What Halo's rooms can share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ObjectKind {
+    List,
+    Ledger,
+}
+
+/// A shared object after everything done to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SharedObject {
+    List(ListState),
+    Ledger(LedgerState),
+}
+
 /// Someone who takes part in a shared object: a Matrix user id Halo accepts.
 ///
 /// Stricter than `PlatformUserId`, which would count people Halo ignores.

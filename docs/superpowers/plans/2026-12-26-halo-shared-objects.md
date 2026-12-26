@@ -183,18 +183,23 @@ pub fn check_ledger(state: &LedgerState, sender: &Person, action: &LedgerAction)
 ```rust
 pub struct RawEvent<'a> { pub event_id: &'a str, pub event_type: &'a str, pub sender: &'a str,
     pub timestamp: i64, pub content: &'a serde_json::Value, pub redacted: bool, pub counts: bool }
-pub enum Decoded { Root(RootBody), Operation { root: String, kind: Kind, op_id: String, action: Action } }
+pub enum Decoded { ListRoot(ListRoot), LedgerRoot(LedgerRoot),
+    ListOperation { root: String, operation: Operation<ListAction> },
+    LedgerOperation { root: String, operation: Operation<LedgerAction> } }
 pub fn decode(event: &RawEvent<'_>) -> Option<Decoded>;
+/// The object `root` created, after what `events` did to it. `SharedObject` is a domain type.
+pub fn read_object(root: &RawEvent<'_>, events: &[RawEvent<'_>]) -> Option<SharedObject>;
 /// The kind only, for the index. Never needs a trusted sender.
-pub fn root_kind(event_json: &str) -> Option<Kind>;
+pub fn root_kind(event_json: &str) -> Option<ObjectKind>;
 ```
 
 Header rules, from `InteractiveCodec`: content at most 16 KiB; never an `m.replace`; `v` a whole number of at least 1; `op` or `op_id` of the wrong type makes the event malformed, `null` means absent; a root has no `op`, no `m.reference` and `msgtype` `m.text` or `m.notice`; a reference to something that is no event id counts as no reference; an operation needs `op` and an `op_id` of 1–64 graphemes. Numbers, booleans and strings are never converted into each other.
 
-- [ ] `conformance.rs` runs the file through `decode` and the reducers and compares title, mode, closed, items, entries, balances and transfers. Kinds outside this project (`wheel`, `card`, `dice`, `coinNotice`) are asserted to give **no** list or ledger. The test fails if the file holds a case it neither compares nor expects to give nothing.
-- [ ] A void names its entry under either key (`expense` or `settlement`); the operation says which kind it is. The file has a case for this.
-- [ ] Extra tests for what the file lacks: `amount_minor: 90.0` counts, `true` does not.
-- [ ] Commit `feat: read Halo lists and ledgers`. Run the gate.
+- [x] `conformance.rs` runs the file through `decode` and the reducers and compares title, mode, closed, items, entries, balances and transfers. Kinds outside this project (`wheel`, `card`, `dice`, `coinNotice`) are asserted to give **no** list or ledger. The test fails if the file holds a case it neither compares nor expects to give nothing.
+- [x] A void names its entry under either key (`expense` or `settlement`); the operation says which kind it is. The file has a case for this.
+- [x] Extra tests for what the file lacks: `amount_minor: 90.0` counts, `true` does not.
+- [x] Repeat Halo's general format rules with a list and a ledger: its file mostly tests them with dice, which give nothing here whether the rule works or not.
+- [x] Commit `feat: read Halo lists and ledgers`. Run the gate.
 
 ---
 
