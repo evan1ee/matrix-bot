@@ -52,6 +52,9 @@ mod tests {
     fn a_text_is_measured_in_what_a_person_sees() {
         assert!(is_readable_text(&FAMILY.repeat(200)));
         assert!(!is_readable_text(&FAMILY.repeat(201)));
+        // A consonant and its vowel sign.
+        assert!(is_readable_text(&"कि".repeat(200)));
+        assert!(!is_readable_text(&"कि".repeat(201)));
         assert!(is_readable_text(&"a".repeat(200)));
         assert!(!is_readable_text(&"a".repeat(201)));
     }

@@ -5,8 +5,15 @@
 //! mean. These rules must reach the same state as Halo from the same events,
 //! so where a rule looks odd (`2027-02-31` is a date), it is Halo's.
 
+mod list;
+mod operation;
 mod text;
 
+pub use list::{
+    check_list, reduce_list, ListAction, ListItem, ListMode, ListRefusal, ListRoot, ListState,
+    NewItem,
+};
+pub use operation::{in_order, Operation};
 pub use text::{is_due_date, is_entry_id, is_readable_text};
 
 /// Longest Matrix user id the spec allows, in bytes.
@@ -23,6 +30,10 @@ pub enum SharedObjectError {
     Text,
     #[error("a due date must be written YYYY-MM-DD")]
     DueDate,
+    #[error("a list holds at most 100 items")]
+    TooManyItems,
+    #[error("two items have the same id")]
+    RepeatedItem,
 }
 
 /// Someone who takes part in a shared object: a Matrix user id Halo accepts.

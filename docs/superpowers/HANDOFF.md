@@ -30,12 +30,13 @@ The gates in [`AGENTS.md`](../../AGENTS.md) §8 were green when those fixes land
 
 [`reviews/2026-12-23-halo-integration-review.md`](reviews/2026-12-23-halo-integration-review.md): findings 1–4 are fixed and merged; finding 5 is fixed in Halo (`84295097`, with shared test cases in its `docs/conformance/interactive_v1.json`). Halo removed its bot screens on 2026-12-23, so proposals 1–3 and 6 (metadata, snapshots, proposals, command manifest) are shelved.
 
-**Next:** [`specs/2026-12-26-halo-shared-objects.md`](specs/2026-12-26-halo-shared-objects.md) (Approved 2026-12-26) covers proposal 4: reading and adding to Halo's shared lists and expenses. Slice 1 (message fixes) is on `fix/halo-messages`, not merged. Next: slice 2a of [`plans/2026-12-26-halo-shared-objects.md`](plans/2026-12-26-halo-shared-objects.md), which also lists the rulings for the later slices.
+**Next:** [`specs/2026-12-26-halo-shared-objects.md`](specs/2026-12-26-halo-shared-objects.md) (Approved 2026-12-26) covers proposal 4: reading and adding to Halo's shared lists and expenses. Slice 1 (message fixes) is on `fix/halo-messages`, not merged. Slice 2a (the rules) is in progress on `feat/halo-shared-rules`, which starts from it: Tasks 4 and 5 (texts, ids, lists) are done in `domain/shared_objects`. Next: Task 6 (ledger rules) of [`plans/2026-12-26-halo-shared-objects.md`](plans/2026-12-26-halo-shared-objects.md), which also lists the rulings for the later slices.
 
 - Ruling: a Halo object message is dropped even if it mentions the bot — its text is generated fallback — cost if wrong: an assignment to the bot gets no answer.
 - Ruling: only the two Halo keys that mark generated text (`interactive`, `badge.notify`) hide a message — matching every `one.mbm.halo.` key could silence ordinary messages — cost if wrong: a new kind of Halo notice reaches the AI until its key is added.
 - Ruling: an AI turn posts its placeholder only after 5 seconds — a replaced placeholder makes the answer an edited message, which clients label — cost if wrong: a slow turn shows only the typing notice for 5 seconds.
 - Ruling: what a Matrix turn creates is recorded against the person's own message, then linked to the reply and the placeholder — a quick answer has no placeholder — cost if wrong: none known.
+- Ruling: text that is only zero-width spaces is blank, as in Halo on iOS; the web app disagrees — cost if wrong: such an item shows in Halo web and not here.
 - Ruling: `m.mentions` is ignored on replies — it cannot be told apart from the automatic reply mention — cost if wrong: a reply mentioning the bot by display name is missed.
 
 ### Track 1: Production cutover (operator, user-gated)

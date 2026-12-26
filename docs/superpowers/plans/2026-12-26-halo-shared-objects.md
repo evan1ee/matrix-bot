@@ -151,14 +151,15 @@ pub fn in_order<A>(ops: Vec<Operation<A>>) -> Vec<Operation<A>>;
 
 pub enum ListAction { Add(NewItem), Check { item: String, checked: bool }, Edit {…}, Remove {…}, Assign {…}, Due {…}, Close, Reopen }
 pub fn reduce_list(root: ListRoot, creator: Person, ops: Vec<Operation<ListAction>>) -> ListState;
-/// Whether `op` would change `state`; the write path asks before sending.
+/// Whether Halo would accept `action`. Ticking a ticked item is accepted, so the
+/// write path must look for that itself before sending.
 pub fn check_list(state: &ListState, sender: &Person, action: &ListAction) -> Result<(), ListRefusal>;
 ```
 
 `reduce_list` applies an action only if `check_list` allows it, so reading and writing share one rule.
 
-- [ ] Tests before code: the order of filter, sort and de-duplication (an unproven copy of an `op_id` must not displace the real one); a removed item's id cannot return; the 101st item; who may edit, remove, assign and re-date; assigning yourself and giving back your own; a closed list ignores item changes; only the creator closes and reopens; repeating a check still records who checked it, as in Halo.
-- [ ] Commit `feat: add shared list rules`.
+- [x] Tests before code: the order of filter, sort and de-duplication (an unproven copy of an `op_id` must not displace the real one); a removed item's id cannot return; the 101st item; who may edit, remove, assign and re-date; assigning yourself and giving back your own; a closed list ignores item changes; only the creator closes and reopens; repeating a check still records who checked it, as in Halo.
+- [x] Commit `feat: add shared list rules`.
 
 ### Task 6: Ledger rules
 
