@@ -28,7 +28,9 @@ The gates in [`AGENTS.md`](../../AGENTS.md) §8 were green when those fixes land
 
 ### Halo client integration
 
-[`reviews/2026-12-23-halo-integration-review.md`](reviews/2026-12-23-halo-integration-review.md): findings 1–4 are fixed on `fix/halo-inbound`. Open: finding 5 (Halo side) and the protocol proposals, which need a design and approval.
+[`reviews/2026-12-23-halo-integration-review.md`](reviews/2026-12-23-halo-integration-review.md): findings 1–4 are fixed and merged; finding 5 is fixed in Halo (`84295097`, with shared test cases in its `docs/conformance/interactive_v1.json`). Halo removed its bot screens on 2026-12-23, so proposals 1–3 and 6 (metadata, snapshots, proposals, command manifest) are shelved.
+
+**Next:** [`specs/2026-12-26-halo-shared-objects.md`](specs/2026-12-26-halo-shared-objects.md) (Approved 2026-12-26) covers proposal 4: reading and adding to Halo's shared lists and expenses. Start at slice 1 of [`plans/2026-12-26-halo-shared-objects.md`](plans/2026-12-26-halo-shared-objects.md). No code yet.
 
 - Ruling: a Halo object message is dropped even if it mentions the bot — its text is generated fallback — cost if wrong: an assignment to the bot gets no answer.
 - Ruling: `m.mentions` is ignored on replies — it cannot be told apart from the automatic reply mention — cost if wrong: a reply mentioning the bot by display name is missed.
