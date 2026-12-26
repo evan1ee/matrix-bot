@@ -70,10 +70,10 @@ Copy these to `HANDOFF.md` with the slice that implements them.
 
 **Files:** `interface/channels/matrix/inbound.rs`; new `contracts/channels/matrix_halo_badge_notice.json`.
 
-- [ ] Fixture: an `m.text` event with `m.mentions` and `"one.mbm.halo.badge.notify": {"award": …}`, without the interactive key. Use made-up ids.
-- [ ] Failing tests: the fixture is a Halo object; an ordinary message with `"one.mbm.halo.theme": {}` is not.
-- [ ] Replace `HALO_INTERACTIVE_KEY` in `is_halo_object` with a two-entry `HALO_OBJECT_KEYS`.
-- [ ] Commit `fix: ignore Halo badge notices`.
+- [x] Fixture: an `m.text` event with `m.mentions` and `"one.mbm.halo.badge.notify": {"award": …}`, without the interactive key. Use made-up ids.
+- [x] Failing tests: the fixture is a Halo object; an ordinary message with `"one.mbm.halo.theme": {}` is not.
+- [x] Replace `HALO_INTERACTIVE_KEY` in `is_halo_object` with a two-entry `HALO_OBJECT_KEYS`.
+- [x] Commit `fix: ignore Halo badge notices`.
 
 ### Task 2: Post the placeholder only for slow answers
 
@@ -95,18 +95,19 @@ pub(crate) trait StageSink: Send + Sync + 'static {
 pub struct Finished { pub sent: Option<OwnedEventId>, pub placeholder: Option<OwnedEventId> }
 
 impl StageIndicator {
-    pub fn start_after(sink: impl StageSink, delay: Duration, first: StageText) -> Self;
-    pub async fn start(room: &Room, plain: &str, html: &str) -> Self; // unchanged: posts at once
+    /// `asked_in` is the person's message; reaction targets are recorded against it.
+    pub fn start_after(room: &Room, asked_in: &EventId, delay: Duration, plain: &str, html: &str) -> Self;
+    pub fn start(room: &Room, asked_in: &EventId, plain: &str, html: &str) -> Self; // posts at once
     pub async fn finish_with_reply(self, plain: &str, html: &str) -> Finished;
 }
 ```
 
 The task selects over: finish (a `oneshot`), the delay (only while nothing is posted), and a `watch` holding the latest progress text (edits only once posted). A finish that arrives while the placeholder is being posted waits for that send, then edits. Dropping the indicator ends the task.
 
-- [ ] Failing tests with `tokio::time::pause()` and the recorder: a turn finishing after 2 s gives one post and no edit; after 20 s, one post and a final edit; progress during the first 5 s posts nothing, and the placeholder then shows the newest progress; a finish during a slow placeholder send gives exactly one post; an error before 5 s is one new message; a dropped indicator posts nothing later; a failed placeholder send still delivers the answer as a new message.
-- [ ] Implement; `handle_text` uses `start_after(…, PLACEHOLDER_DELAY, …)`. Attachments keep `start`.
-- [ ] Keep the existing throttler tests passing: streaming still edits at most every 800 ms.
-- [ ] Commit `fix: send quick AI answers as one message`.
+- [x] Failing tests with `tokio::time::pause()` and the recorder: a turn finishing after 2 s gives one post and no edit; after 20 s, one post and a final edit; progress during the first 5 s posts nothing, and the placeholder then shows the newest progress; a finish during a slow placeholder send gives exactly one post; an error before 5 s is one new message; a dropped indicator posts nothing later; a failed placeholder send still delivers the answer as a new message.
+- [x] Implement; `handle_text` uses `start_after(…, PLACEHOLDER_DELAY, …)`. Attachments keep `start`.
+- [x] Keep the existing throttler tests passing: streaming still edits at most every 800 ms.
+- [x] Commit `fix: send quick AI answers as one message`.
 
 ### Task 3: Keep reactions working without a placeholder
 
@@ -114,10 +115,10 @@ The task selects over: finish (a `oneshot`), the delay (only while nothing is po
 
 Today a todo created by an AI turn is recorded under the placeholder's id and copied from there to the reply. Without a placeholder it would be recorded nowhere, and a ✅ on the answer would do nothing.
 
-- [ ] Failing test (database): targets recorded under the person's event id are found from the reply id, with and without a placeholder.
-- [ ] The reporter from `handle_text` carries the person's event id and returns it from `message_ref()`. `link_turn_targets` copies from the person's event to the reply and the placeholder, and still copies a target recorded on the reply back to the person's event.
-- [ ] Tests for `!todo` (target recorded on the reply) and attachments stay green unchanged.
-- [ ] Commit `fix: link reactions to quick AI answers`. Run the gate. Update `HANDOFF.md`.
+- [x] Failing test (database): targets recorded under the person's event id are found from the reply id, with and without a placeholder.
+- [x] The reporter from `handle_text` carries the person's event id and returns it from `message_ref()`. `link_turn_targets` copies from the person's event to the reply and the placeholder, and still copies a target recorded on the reply back to the person's event.
+- [x] Tests for `!todo` (target recorded on the reply) and attachments stay green unchanged.
+- [x] Committed together with Task 2: on its own, Task 2 would have broken reactions. Run the gate. Update `HANDOFF.md`.
 
 ---
 
