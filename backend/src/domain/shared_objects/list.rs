@@ -2,9 +2,8 @@
 
 use std::collections::HashSet;
 
-use super::{
-    in_order, is_due_date, is_entry_id, is_readable_text, Operation, Person, SharedObjectError,
-};
+use super::text::{valid_entry_id, valid_text};
+use super::{in_order, is_due_date, Operation, Person, SharedObjectError};
 
 const MAX_ITEMS: usize = 100;
 
@@ -30,9 +29,7 @@ impl NewItem {
         assignee: Option<Person>,
         due: Option<String>,
     ) -> Result<Self, SharedObjectError> {
-        if !is_entry_id(&id) {
-            return Err(SharedObjectError::EntryId);
-        }
+        valid_entry_id(&id)?;
         valid_text(&text)?;
         valid_due(due.as_deref())?;
         Ok(Self {
@@ -278,12 +275,6 @@ fn apply(state: &mut ListState, sender: Person, action: ListAction) {
         ListAction::Close => state.closed = true,
         ListAction::Reopen => state.closed = false,
     }
-}
-
-fn valid_text(text: &str) -> Result<(), SharedObjectError> {
-    is_readable_text(text)
-        .then_some(())
-        .ok_or(SharedObjectError::Text)
 }
 
 fn valid_due(due: Option<&str>) -> Result<(), SharedObjectError> {

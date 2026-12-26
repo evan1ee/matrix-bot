@@ -5,10 +5,17 @@
 //! mean. These rules must reach the same state as Halo from the same events,
 //! so where a rule looks odd (`2027-02-31` is a date), it is Halo's.
 
+mod balance;
+mod ledger;
 mod list;
 mod operation;
 mod text;
 
+pub use balance::{settle_up, shares, Split, Transfer};
+pub use ledger::{
+    check_ledger, reduce_ledger, EntryValue, Expense, LedgerAction, LedgerEntry, LedgerRefusal,
+    LedgerRoot, LedgerState, Settlement,
+};
 pub use list::{
     check_list, reduce_list, ListAction, ListItem, ListMode, ListRefusal, ListRoot, ListState,
     NewItem,
@@ -34,6 +41,14 @@ pub enum SharedObjectError {
     TooManyItems,
     #[error("two items have the same id")]
     RepeatedItem,
+    #[error("a currency must be three capital letters")]
+    Currency,
+    #[error("an amount must be 1 to 1,000,000,000,000 minor units")]
+    Amount,
+    #[error("a split needs 1 to 50 different people whose shares add up to the amount")]
+    Split,
+    #[error("nobody can pay themselves back")]
+    SamePerson,
 }
 
 /// Someone who takes part in a shared object: a Matrix user id Halo accepts.

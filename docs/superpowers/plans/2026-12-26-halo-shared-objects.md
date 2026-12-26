@@ -173,8 +173,8 @@ pub fn reduce_ledger(root: LedgerRoot, creator: Person, ops: Vec<Operation<Ledge
 pub fn check_ledger(state: &LedgerState, sender: &Person, action: &LedgerAction) -> Result<(), LedgerRefusal>;
 ```
 
-- [ ] Tests before code: remainder by id order; shares that do not add up; 0 and 51 people; a duplicate member; amounts 0, 10^12 and 10^12 + 1; expense and settlement ids are separate; an id is used once even after a void; a void under either key; a void by a third person; a void twice; a settlement by someone not involved; the 501st entry; balances always sum to zero; settle-up ties.
-- [ ] Commit `feat: add shared ledger rules`.
+- [x] Tests before code: remainder by id order; shares that do not add up; 0 and 51 people; a duplicate member; amounts 0, 10^12 and 10^12 + 1; expense and settlement ids are separate; an id is used once even after a void; a void by a third person; a void twice; a settlement by someone not involved; the 501st entry; balances always sum to zero; settle-up ties.
+- [x] Commit `feat: add shared ledger rules`.
 
 ### Task 7: Read Halo's format, and prove it
 
@@ -192,6 +192,7 @@ pub fn root_kind(event_json: &str) -> Option<Kind>;
 Header rules, from `InteractiveCodec`: content at most 16 KiB; never an `m.replace`; `v` a whole number of at least 1; `op` or `op_id` of the wrong type makes the event malformed, `null` means absent; a root has no `op`, no `m.reference` and `msgtype` `m.text` or `m.notice`; a reference to something that is no event id counts as no reference; an operation needs `op` and an `op_id` of 1–64 graphemes. Numbers, booleans and strings are never converted into each other.
 
 - [ ] `conformance.rs` runs the file through `decode` and the reducers and compares title, mode, closed, items, entries, balances and transfers. Kinds outside this project (`wheel`, `card`, `dice`, `coinNotice`) are asserted to give **no** list or ledger. The test fails if the file holds a case it neither compares nor expects to give nothing.
+- [ ] A void names its entry under either key (`expense` or `settlement`); the operation says which kind it is. The file has a case for this.
 - [ ] Extra tests for what the file lacks: `amount_minor: 90.0` counts, `true` does not.
 - [ ] Commit `feat: read Halo lists and ledgers`. Run the gate.
 

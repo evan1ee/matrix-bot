@@ -2,6 +2,8 @@
 
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::SharedObjectError;
+
 const TEXT_MAX_CHARACTERS: usize = 200;
 const ENTRY_ID_MAX: usize = 16;
 
@@ -39,6 +41,18 @@ pub fn is_due_date(date: &str) -> bool {
         && month.is_some_and(|p| number(p, 2).is_some_and(|m| (1..=12).contains(&m)))
         && day.is_some_and(|p| number(p, 2).is_some_and(|d| (1..=31).contains(&d)))
         && rest.is_none()
+}
+
+pub(super) fn valid_text(text: &str) -> Result<(), SharedObjectError> {
+    is_readable_text(text)
+        .then_some(())
+        .ok_or(SharedObjectError::Text)
+}
+
+pub(super) fn valid_entry_id(id: &str) -> Result<(), SharedObjectError> {
+    is_entry_id(id)
+        .then_some(())
+        .ok_or(SharedObjectError::EntryId)
 }
 
 #[cfg(test)]
