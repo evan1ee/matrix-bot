@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO shared_object_rooms AS known (room_id, scanned_at, complete) VALUES ($1, $2, $3) ON CONFLICT (room_id) DO UPDATE SET scanned_at = excluded.scanned_at, complete = excluded.complete WHERE known.scanned_at IS NULL OR known.scanned_at <= excluded.scanned_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a04fd1ce4e4674e7b5e0f0021cb26c6d101605621f47f245767c4966d093bcdd"
+}

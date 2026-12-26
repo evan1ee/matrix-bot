@@ -207,7 +207,7 @@ Header rules, from `InteractiveCodec`: content at most 16 KiB; never an `m.repla
 
 ### Task 8: Index tables
 
-**Files:** `backend/migrations/NNNN_shared_objects.sql` (expect `0020`); new `infrastructure/postgres/repositories/shared_objects.rs`; `docs/database.md`.
+**Files:** `backend/migrations/NNNN_shared_objects.sql` (`0020`); new `infrastructure/postgres/repositories/shared_objects.rs`; new `domain/shared_objects/index.rs` (`IndexedRoot`, `ScanState::needs_scan`); `docs/database.md`.
 
 ```sql
 CREATE TABLE shared_objects (
@@ -229,8 +229,8 @@ CREATE TABLE shared_object_rooms (
 
 A room needs a scan if it was never scanned, if `gap_at >= scanned_at`, or if the last scan was incomplete and over an hour old. Storing the scan's *start* means a gap that opens during a scan is not lost. Neither table has an owner column: they describe rooms, so `OWNED_TABLES` does not apply.
 
-- [ ] Repository: `record_root`, `roots(rooms, limit)`, `forget_root`, `forget_room`, `scan_state`, `finish_scan`, `mark_gap`. Tests include recording a root twice and a gap during a scan.
-- [ ] Commit `feat: index shared objects by room`.
+- [x] Repository: `record_root`, `roots(rooms, limit)`, `forget_root`, `forget_room`, `scan_state`, `finish_scan`, `mark_gap`. Tests include recording a root twice and a gap during a scan.
+- [x] Commit `feat: index shared objects by room`.
 
 ### Task 9: Service, audience and port
 

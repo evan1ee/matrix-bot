@@ -189,6 +189,20 @@ Migration `0011_configuration_and_secrets` introduces system-wide dynamic config
   - Indexes: `idx_config_audit_log_created_at (created_at DESC)`, `idx_config_audit_log_target (target_type, target_key)`
 - **Global Scope & Account Merge:** These three tables are instance-wide rather than per-account owned data and are therefore not in `OWNED_TABLES`. When an account is merged (`infrastructure/postgres/merge.rs` and `application/accounts/merge.rs`), `app_settings.updated_by`, `provider_secrets.updated_by`, and `config_audit_log.actor_id` are remapped to the surviving account, and `role = 'admin'` is preserved on the surviving account if either merged account held `admin`.
 
+## Halo shared-object index (`0020_shared_objects.sql`)
+
+Remembers which rooms hold Halo lists and ledgers, because an encrypted room cannot be searched by content on the server. Only `infrastructure/postgres/repositories/shared_objects.rs` touches these tables.
+
+| Table | Meaning |
+|---|---|
+| `shared_objects` | one row per list or ledger root: `room_id`, `root_event_id` (together the key), `kind` (`list`, `ledger`; CHECK), `created_ts` (the root's `origin_server_ts`, in milliseconds). `idx_shared_objects_recent` (`room_id, created_ts DESC`) serves "the newest in these rooms" |
+| `shared_object_rooms` | one row per room: `scanned_at` (when the last scan **started**, so messages missed while it ran still count as missed), `complete` (it reached the start of the room), `gap_at` (when messages were last missed) |
+
+- **An index, never a copy.** The room's events are the source of truth; no title, item, amount or name is stored. Emptying both tables loses nothing: the next question scans again. Emptying only `shared_objects` does, because the rooms still count as scanned.
+- **No owner.** The rows describe rooms, so neither table has an `owner_id` or belongs in `OWNED_TABLES`, and the repository cannot check who asks. The caller passes only rooms the person asking is in now.
+- **When to scan** is `domain::shared_objects::ScanState::needs_scan`: never scanned, `gap_at >= scanned_at`, or an incomplete scan more than an hour old.
+- **Overlapping scans.** `finish_scan` keeps the scan that started last, whichever ends last; `mark_gap` keeps the latest gap.
+
 ## Migrations
 
 `db/migrate.rs::run_migrations` is the only migration mechanism: `sqlx::migrate!("./migrations")` applies every file in `backend/migrations/` in order, tracked in `_sqlx_migrations`, serialised across concurrent boots by sqlx's own advisory lock. Migrations are forward-only — a committed migration is never edited; a mistake is fixed by a new migration, not a rewritten old one.

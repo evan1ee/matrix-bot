@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH forgotten AS (DELETE FROM shared_objects WHERE room_id = $1) DELETE FROM shared_object_rooms WHERE room_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "551d707a82b050f325e6f354555f4d7c85f05c9f9711493302aaf4d864f81bd3"
+}

@@ -6,12 +6,14 @@
 //! so where a rule looks odd (`2027-02-31` is a date), it is Halo's.
 
 mod balance;
+mod index;
 mod ledger;
 mod list;
 mod operation;
 mod text;
 
 pub use balance::{settle_up, shares, Split, Transfer};
+pub use index::{IndexedRoot, ScanState};
 pub use ledger::{
     check_ledger, reduce_ledger, EntryValue, Expense, LedgerAction, LedgerEntry, LedgerRefusal,
     LedgerRoot, LedgerState, Settlement,
@@ -56,6 +58,23 @@ pub enum SharedObjectError {
 pub enum ObjectKind {
     List,
     Ledger,
+}
+
+impl ObjectKind {
+    /// The stored name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::List => "list",
+            Self::Ledger => "ledger",
+        }
+    }
+
+    /// The kind stored under `name`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::List, Self::Ledger]
+            .into_iter()
+            .find(|kind| kind.as_str() == name)
+    }
 }
 
 /// A shared object after everything done to it.

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO shared_object_rooms AS known (room_id, gap_at) VALUES ($1, $2) ON CONFLICT (room_id) DO UPDATE SET gap_at = GREATEST(known.gap_at, excluded.gap_at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "08bc59a58221b87842aac8a8baa70d2be3e2421ebd3305bcb321892e88efc8cf"
+}
