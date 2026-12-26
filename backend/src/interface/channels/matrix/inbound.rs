@@ -24,7 +24,7 @@ use crate::interface::channels::matrix::reaction_targets::{
     link_turn_targets, parse_entity_from_reply, try_record_from_reply,
 };
 use crate::interface::channels::matrix::reply::send_html;
-use crate::interface::channels::matrix::stage::{StageIndicator, TypingGuard};
+use crate::interface::channels::matrix::stage::{StageIndicator, TypingGuard, PLACEHOLDER_DELAY};
 use crate::interface::channels::matrix::voice_upload::deliver_audio;
 use crate::interface::channels::message::{IncomingMessage, MessageRef, Reply};
 use crate::interface::chat::ParsedCommand;
@@ -200,15 +200,21 @@ pub async fn handle_text(
 
     // `!link` shows no typing indicator: it is answered before the sender is
     // resolved and never reaches a module.
-    let typing_guard = if !is_link && (is_direct || parsed.is_mentioned) {
+    // An AI turn always shows one: it posts nothing for its first seconds.
+    let typing_guard = if !is_link && (is_ai || is_direct || parsed.is_mentioned) {
         Some(TypingGuard::start(room.clone()))
     } else {
         None
     };
 
     let stage_indicator = if is_ai {
-        let ind = StageIndicator::start(room, "🧠 Thinking...", "🧠 <i>正在思考...</i>").await;
-        Some(ind)
+        Some(StageIndicator::start_after(
+            room,
+            &ev.event_id,
+            PLACEHOLDER_DELAY,
+            "🧠 Thinking...",
+            "🧠 <i>正在思考...</i>",
+        ))
     } else {
         None
     };
@@ -257,10 +263,10 @@ async fn show_reply(
     let reply = deliver_audio(room, reply).await;
     let reply_html = reply.html_body();
     let (sent_eid, ph_eid) = if let Some(indicator) = stage_indicator {
-        let ev_id = indicator
+        let finished = indicator
             .finish_with_reply(&reply.content.plain, reply_html)
             .await;
-        (ev_id, indicator.event_id().cloned())
+        (finished.sent, finished.placeholder)
     } else {
         (send_html(room, reply_html).await, None)
     };
@@ -308,9 +314,9 @@ async fn show_reply(
 
     link_turn_targets(
         &db.pool,
-        ph_eid.as_deref().map(|e| e.as_str()),
-        sent_eid.as_deref().map(|e| e.as_str()),
         ev.event_id.as_str(),
+        sent_eid.as_deref().map(|e| e.as_str()),
+        ph_eid.as_deref().map(|e| e.as_str()),
     )
     .await;
 }
