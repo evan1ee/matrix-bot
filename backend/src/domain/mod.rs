@@ -1,7 +1,7 @@
 //! Business entities, value objects and invariants — pure Rust.
 //!
-//! Depends on nothing but std, chrono, uuid, serde and thiserror
-//! (`tests/architecture.rs`).
+//! Depends on nothing but std, chrono, uuid, serde, thiserror and
+//! unicode-segmentation (`tests/architecture.rs`).
 
 pub mod accounts;
 pub mod agent;
@@ -26,6 +26,7 @@ pub mod reminders;
 pub mod rooms;
 pub mod secrets;
 pub mod settings;
+pub mod shared_objects;
 pub mod storage;
 pub mod tags;
 pub mod todos;

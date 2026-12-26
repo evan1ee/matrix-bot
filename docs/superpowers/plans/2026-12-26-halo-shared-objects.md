@@ -128,11 +128,11 @@ Today a todo created by an AI turn is recorded under the placeholder's id and co
 
 **Files:** new `contracts/halo/interactive_v1.json` (exact copy) and `contracts/halo/README.md` (source path, Halo commit, how to refresh); new `domain/shared_objects/{mod,text}.rs`; `backend/Cargo.toml`; `AGENTS.md` §3.1.
 
-- [ ] Add `unicode-segmentation = "1"` (already locked at 1.13.3) and add it to the domain allowlist sentence in `AGENTS.md`.
-- [ ] `Person`: validated Matrix id. Starts with `@`, at most 255 bytes, no whitespace, and text on both sides of the first `:`. `Ord` is by bytes. `PlatformUserId` is not reused because it accepts more than Halo does.
-- [ ] `is_readable_text(&str)`: not blank, at most 200 graphemes, kept as written. `is_entry_id`: 1–16 of `[a-z0-9]`. `is_due_date`: `YYYY-MM-DD`, digits only, month 1–12, day 1–31, so `2027-02-31` is valid as in Halo.
-- [ ] Tests: 200 and 201 family emoji, a zero-width-space text, `2027--01-01`, `+027-01-01`.
-- [ ] Commit `feat: add shared object text and id rules`.
+- [x] Add `unicode-segmentation = "1"` (already locked at 1.13.3) and add it to the domain allowlist sentence in `AGENTS.md`.
+- [x] `Person`: validated Matrix id. Starts with `@`, at most 255 bytes, no whitespace, and text on both sides of the first `:`. `Ord` is by bytes. `PlatformUserId` is not reused because it accepts more than Halo does.
+- [x] `is_readable_text(&str)`: not blank, at most 200 graphemes, kept as written. `is_entry_id`: 1–16 of `[a-z0-9]`. `is_due_date`: `YYYY-MM-DD`, digits only, month 1–12, day 1–31, so `2027-02-31` is valid as in Halo.
+- [x] Tests: 200 and 201 family emoji, a zero-width-space text, `2027--01-01`, `+027-01-01`.
+- [x] Commit `feat: add shared object text and id rules`.
 
 ### Task 5: List rules
 

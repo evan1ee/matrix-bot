@@ -41,6 +41,8 @@ tokio-util = { version = "0.7", features = ["rt"] }
 futures-util = "0.3"
 anyhow = "1.0"
 thiserror = "1.0"
+# Counts what a person sees as one character, as Halo does for its text limits.
+unicode-segmentation = "1"
 dotenvy = "0.15"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

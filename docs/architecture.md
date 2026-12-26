@@ -39,7 +39,7 @@ Interfaces parse, authenticate, resolve the caller's scope, call a service, and 
 
 | Layer | Path (under `backend/src/`) | Owns | May import |
 |---|---|---|---|
-| Domain | `domain/<f>/` | entities, value objects, invariants, domain errors; synchronous and I/O-free | `std`, `chrono`, `uuid`, `serde`, `thiserror` only |
+| Domain | `domain/<f>/` | entities, value objects, invariants, domain errors; synchronous and I/O-free | `std`, `chrono`, `uuid`, `serde`, `thiserror`, `unicode-segmentation` only |
 | Application | `application/<f>/` | `<F>Service` use cases, transaction boundaries, event publication inside the transaction (via the outbox) | `domain`, `infrastructure` |
 | Interface | `interface/{http,chat,channels,mcp,events,jobs}/` | protocol translation: Axum handlers and DTOs, `BotModule` handlers, the channel adapters, registry and shared inbound pipeline (`interface/channels/`), MCP, delivery sinks (`interface/events/`) | `application`, `domain` |
 | Events runtime | `events/` | SSE hub, the `LISTEN outbox` loop, the delivery dispatcher, retention; no SQL, no transport crates | `application`, `domain` |
