@@ -308,6 +308,16 @@ pub(crate) fn list(title: &str, items: &[&str]) -> SharedObject {
     SharedObject::List(reduce_list(root, person("@ann:x"), Vec::new()))
 }
 
+/// A list `@ann:x` started, with open items: text, whose it is, when it is due.
+pub(crate) fn assigned_list(title: &str, items: &[(&str, &str, Option<&str>)]) -> SharedObject {
+    let items = items.iter().enumerate().map(|(n, (text, who, due))| {
+        let due = due.map(str::to_owned);
+        NewItem::new(format!("i{n}"), text.to_string(), Some(person(who)), due).unwrap()
+    });
+    let root = ListRoot::new(title.to_owned(), ListMode::Todo, items.collect()).unwrap();
+    SharedObject::List(reduce_list(root, person("@ann:x"), Vec::new()))
+}
+
 /// A ledger in which `@ann:x` paid `amount_minor`, split with `@bob:x`.
 pub(crate) fn ledger(title: &str, currency: &str, what: &str, amount_minor: i64) -> SharedObject {
     let root = LedgerRoot::new(title.to_owned(), currency.to_owned()).unwrap();

@@ -4,8 +4,10 @@ use chrono::{DateTime, Duration, LocalResult, TimeZone, Utc};
 
 use super::audio_script::build_audio_script;
 use super::models::{BriefingPayload, BriefingSummary, TickerPerformance};
+use super::shared;
 use super::ticker::{fetch_all_tickers_performance, format_ticker_html, format_ticker_plain};
 use crate::application::finance::FinanceService;
+use crate::application::shared_objects::{Audience, SharedObjectService};
 use crate::domain::accounts::AccountId;
 use crate::domain::briefing::BriefingAudioScript;
 use crate::domain::finance::budget::{BudgetState, BudgetStatus};
@@ -30,8 +32,10 @@ pub fn format_briefing_header(now_utc: DateTime<Utc>, settings: &UserSettings) -
 /// Gathers all productivity and market data to construct the Morning Briefing.
 pub async fn generate_briefing(
     pool: &DbPool,
+    shared_objects: &SharedObjectService,
     owner_id: &AccountId,
     settings: &UserSettings,
+    audience: &Audience,
 ) -> Result<BriefingPayload> {
     let now_utc = Utc::now();
     let tz = settings.tz();
@@ -42,7 +46,11 @@ pub async fn generate_briefing(
     let holdings = portfolio_holdings_repo::list(pool, owner_id)
         .await
         .unwrap_or_default();
-    let tickers: Vec<TickerPerformance> = fetch_all_tickers_performance(&holdings).await;
+    // Both ask other servers, so neither waits for the other.
+    let (tickers, assigned): (Vec<TickerPerformance>, _) = tokio::join!(
+        fetch_all_tickers_performance(&holdings),
+        shared::assigned(shared_objects, owner_id, audience, now_local.date_naive()),
+    );
 
     // 2. Pending tasks
     let todos = todos_repo::list_all_user(pool, owner_id, Some(false), None, 50, 0)
@@ -86,7 +94,7 @@ pub async fn generate_briefing(
         budgets_attention_count: budgets.len(),
     };
 
-    let (html_content, plain_text) = format_briefing_content(
+    let (mut html_content, mut plain_text) = format_briefing_content(
         &format_briefing_header(now_utc, settings),
         &tickers,
         &todos,
@@ -95,6 +103,10 @@ pub async fn generate_briefing(
         &budgets,
         now_utc,
     );
+    if let Some(assigned) = &assigned {
+        shared::append(&mut html_content, &mut plain_text, assigned);
+    }
+    append_closing(&mut html_content, &mut plain_text);
 
     let audio_script = build_audio_script(
         now_local.date_naive(),
@@ -314,11 +326,12 @@ fn format_briefing_content(
 
     append_budgets(&mut html, &mut plain, budgets);
 
-    // Friendly closing
+    (html, plain)
+}
+
+fn append_closing(html: &mut String, plain: &mut String) {
     html.push_str("<br/>祝你今天工作与生活顺利高效！✨");
     plain.push_str("\n祝你今天工作与生活顺利高效！✨\n");
-
-    (html, plain)
 }
 
 #[cfg(test)]

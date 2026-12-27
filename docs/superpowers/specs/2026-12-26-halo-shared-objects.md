@@ -1,6 +1,6 @@
 # Spec: Halo shared lists and expenses
 
-**Status:** Approved, 2026-12-26, with AI access limited to when a person asks (§7). Plan: [`plans/2026-12-26-halo-shared-objects.md`](../plans/2026-12-26-halo-shared-objects.md).
+**Status:** Implemented (2026-12-27), on `feat/halo-shared-rules`, not merged. Approved 2026-12-26, with AI access limited to when a person asks (§7).
 
 Based on reading `matrix-bot` `master` at `ad70beb`, Halo `feat/never-lose-track` at `d0a86986` and the `matrix-sdk` 0.18.0 source. Nothing was built, run or sent to a homeserver. Follows [`reviews/2026-12-23-halo-integration-review.md`](../reviews/2026-12-23-halo-integration-review.md).
 
@@ -212,7 +212,7 @@ Halo's web app has its own fault: it reads and shows every amount with two decim
 
 Tool descriptions and the system prompt must separate shared from personal: "our list", "the trip expenses" or a matching title means shared; "remind me" or "my todo" stays personal; if unclear, ask.
 
-**Briefing (slice 4):** a section with open items assigned to one of the account's Matrix ids that are due today or overdue, and a count of other assigned items. Only when the briefing goes to a private conversation; 10-second limit; on failure the section is left out and logged. Not in the audio version.
+**Briefing (slice 4):** a section with open items assigned to one of the account's Matrix ids that are due today or overdue, and a count of other assigned items. Only when everybody who reads the briefing may see it: the job goes by its delivery room, `!briefing` by its own conversation, and the web page, which also sends the briefing to the default room, by that room too. 10-second limit; on failure the section is left out and logged. Not in the audio version.
 
 ## 10. Slices and tests
 
@@ -235,7 +235,7 @@ Tests that must exist beyond the conformance file:
 - **Injection:** an item text with instructions cannot trigger a sensitive tool without confirmation.
 - **Merge:** `shared_object_writes` follows an account merge.
 
-Homeserver behaviour is tested against a local mock only. **Before slice 3 is used for real, the owner checks on staging** that Halo on iOS and web shows an item and an expense added by the bot in an encrypted room. No test here can prove that.
+Homeserver behaviour is tested against a local mock only. **Before it is used for real, the owner checks on staging** that Halo on iOS and web shows an item and an expense added by the bot in an encrypted room, and that undo removes them. No test here can prove that.
 
 Docs to update with the code: `architecture.md` (the port), `database.md` (tables), `llm.md` (tools and scope), the cutover runbook (§6.4).
 

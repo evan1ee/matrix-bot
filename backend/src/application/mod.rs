@@ -146,7 +146,6 @@ impl AppServices {
         let bookmarks = BookmarkService::new(pool.clone());
         let calendar = CalendarService::new(pool.clone());
         let settings = SettingsService::new(pool.clone());
-        let briefing = BriefingService::new(pool.clone(), settings.clone(), accounts.clone());
         let finance = FinanceService::new(pool.clone());
         let footprints = FootprintService::new(pool.clone(), settings.clone());
         let habits = HabitService::new(pool.clone());
@@ -161,6 +160,12 @@ impl AppServices {
         let mcp = McpService::new(pool.clone());
         let rooms = RoomService::new(pool.clone(), settings.clone(), identity.clone());
         let shared_objects = SharedObjectService::new(pool.clone(), identity.clone());
+        let briefing = BriefingService::new(
+            pool.clone(),
+            settings.clone(),
+            accounts.clone(),
+            shared_objects.clone(),
+        );
         let reminders = ReminderService::new(pool.clone());
         let todos = TodoService::new(pool.clone(), reminders.clone());
         let recurring_bills =
@@ -272,6 +277,9 @@ impl AppServices {
     /// every question about them is answered with "Matrix is not connected".
     pub fn with_shared_rooms(mut self, port: Arc<dyn SharedRoomPort>) -> Self {
         self.shared_objects = self.shared_objects.with_port(port);
+        self.briefing = self
+            .briefing
+            .with_shared_objects(self.shared_objects.clone());
         self
     }
 

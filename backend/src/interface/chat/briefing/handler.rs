@@ -1,3 +1,4 @@
+use crate::application::shared_objects::Audience;
 use crate::application::AppServices;
 use crate::domain::accounts::AccountId;
 use crate::domain::settings::parse_briefing_time;
@@ -6,6 +7,7 @@ use crate::utils::html_escape;
 pub async fn handle_briefing_command(
     services: &AppServices,
     owner_id: &AccountId,
+    audience: &Audience,
     clean_body: &str,
 ) -> Option<String> {
     let body = clean_body.trim();
@@ -17,7 +19,7 @@ pub async fn handle_briefing_command(
     let arg = parts.next().unwrap_or("").trim();
 
     match subcmd.as_str() {
-        "" | "now" | "today" => Some(generate_now(services, owner_id).await),
+        "" | "now" | "today" => Some(generate_now(services, owner_id, audience).await),
         "time" => Some(set_time(services, owner_id, arg).await),
         "on" | "enable" => Some(toggle(services, owner_id, true).await),
         "off" | "disable" => Some(toggle(services, owner_id, false).await),
@@ -44,11 +46,11 @@ fn strip_command<'a>(lower: &str, body: &'a str) -> Option<&'a str> {
     None
 }
 
-async fn generate_now(services: &AppServices, owner_id: &AccountId) -> String {
+async fn generate_now(services: &AppServices, owner_id: &AccountId, audience: &Audience) -> String {
     let settings = services.settings.get_or_default(owner_id).await;
     match services
         .briefing
-        .generate_briefing(owner_id, &settings)
+        .generate_briefing(owner_id, &settings, audience)
         .await
     {
         Ok(payload) => {
@@ -183,20 +185,22 @@ mod tests {
         let (_pool, services) = pool_and_services().await;
         let owner = AccountId::from_seed("briefing_test");
 
-        let res = handle_briefing_command(&services, &owner, "!briefing status")
+        let res = handle_briefing_command(&services, &owner, &Audience::Nobody, "!briefing status")
             .await
             .unwrap();
         assert!(res.contains("早安简报设置状态"));
         assert!(res.contains("07:00"));
 
-        let res_time = handle_briefing_command(&services, &owner, "!briefing time 08:30")
-            .await
-            .unwrap();
+        let res_time =
+            handle_briefing_command(&services, &owner, &Audience::Nobody, "!briefing time 08:30")
+                .await
+                .unwrap();
         assert!(res_time.contains("08:30"));
 
-        let res_off = handle_briefing_command(&services, &owner, "!briefing off")
-            .await
-            .unwrap();
+        let res_off =
+            handle_briefing_command(&services, &owner, &Audience::Nobody, "!briefing off")
+                .await
+                .unwrap();
         assert!(res_off.contains("关闭"));
     }
 }

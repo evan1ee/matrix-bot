@@ -2,6 +2,7 @@
 //! adding to them. The rooms are the source of truth; only an index and a log
 //! of the bot's own changes are stored here, neither with any content.
 
+mod assigned;
 mod audience;
 mod delivery;
 mod matching;
@@ -24,6 +25,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use tracing::warn;
 
+pub use assigned::{Assigned, DueItem};
 pub use audience::Audience;
 pub use people::{People, WhoError};
 pub use port::{

@@ -2,6 +2,8 @@
 
 use std::collections::HashSet;
 
+use chrono::NaiveDate;
+
 use super::text::{valid_entry_id, valid_text};
 use super::{in_order, is_due_date, Operation, Person, SharedObjectError};
 
@@ -138,6 +140,17 @@ impl ListItem {
 
     pub fn is_checked(&self) -> bool {
         self.checked_by.is_some()
+    }
+
+    /// Whether it is due on `day` or before. Dates of this shape sort as text,
+    /// also one like `2027-02-31`, which Halo accepts.
+    pub fn is_due_by(&self, day: NaiveDate) -> bool {
+        let day = day.format("%Y-%m-%d").to_string();
+        self.due.as_ref().is_some_and(|due| *due <= day)
+    }
+
+    pub fn is_due_on(&self, day: NaiveDate) -> bool {
+        self.due.as_deref() == Some(day.format("%Y-%m-%d").to_string().as_str())
     }
 }
 
@@ -597,6 +610,29 @@ mod tests {
         let mut reopened = closed.to_vec();
         reopened.extend([("ann", ListAction::Reopen), ("bob", add("tea"))]);
         assert_eq!(ids(&list(&reopened)), ["milk", "eggs", "tea"]);
+    }
+
+    #[test]
+    fn an_item_is_due_from_its_day_on() {
+        let item = |due: Option<&str>| {
+            let item = NewItem::new("a".into(), "Rent".into(), None, due.map(str::to_owned));
+            ListItem::new(item.unwrap(), person("ann"))
+        };
+        let day = |text: &str| text.parse::<NaiveDate>().unwrap();
+        let rent = item(Some("2027-02-28"));
+        for (today, by, on) in [
+            ("2027-02-27", false, false),
+            ("2027-02-28", true, true),
+            ("2027-03-01", true, false),
+        ] {
+            assert_eq!(
+                (rent.is_due_by(day(today)), rent.is_due_on(day(today))),
+                (by, on)
+            );
+        }
+        assert!(!item(Some("2027-02-31")).is_due_by(day("2027-02-28")));
+        assert!(item(Some("2027-02-31")).is_due_by(day("2027-03-01")));
+        assert!(!item(None).is_due_by(day("2027-02-28")));
     }
 
     #[test]

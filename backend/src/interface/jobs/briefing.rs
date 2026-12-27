@@ -11,6 +11,7 @@ use super::{
     briefing_audio, deliverable, message, parse_payload, Outbound, SendFailure, CHANNEL_RETRY,
 };
 use crate::application::briefing::BriefingPayload;
+use crate::application::shared_objects::Audience;
 use crate::application::AppServices;
 use crate::domain::accounts::AccountId;
 use crate::domain::channels::{Channel, ConversationAddress};
@@ -65,22 +66,28 @@ impl BriefingSendHandler {
         self.outbound.send(outgoing).await.map(|_| ())
     }
 
-    /// Sends `briefing` to the account's default channel on demand. Returns
-    /// `Ok(false)` when no external channel is configured for the account
-    /// (web-only delivery), `Ok(true)` when delivered to the default channel,
-    /// or `Err` when delivery to a configured default channel fails.
+    /// Sends `briefing` on demand to the default room it was generated for;
+    /// see [`readers_of`]. Returns `Ok(false)` when that channel is not
+    /// configured (web-only delivery), `Ok(true)` when delivered, or `Err`
+    /// when delivery to a configured channel fails.
     pub async fn deliver_on_demand(
         &self,
         owner: &AccountId,
+        (address, channel): (ConversationAddress, Channel),
         briefing: &BriefingPayload,
     ) -> Result<bool, ChannelError> {
-        let (_, target) = self.default_target(owner).await;
-        let Some((address, _)) = target else {
+        if !self.outbound.is_configured(channel) {
             return Ok(false);
-        };
+        }
         self.send_to(owner, address, briefing, None).await?;
         Ok(true)
     }
+}
+
+/// Who reads what is sent to `room`, one of the owner's destinations.
+pub async fn readers_of(services: &AppServices, owner: &AccountId, room: &str) -> Audience {
+    let own = services.rooms.is_own_destination(owner, room).await;
+    Audience::of(room, own)
 }
 
 #[async_trait]
@@ -133,10 +140,14 @@ impl JobHandler for BriefingSendHandler {
                 return Err(JobError::Unavailable(CHANNEL_RETRY));
             }
         }
+        let audience = match (&room, &target) {
+            (Some(room), Some(_)) => readers_of(&self.services, &owner, room).await,
+            _ => Audience::Nobody,
+        };
         let briefing = self
             .services
             .briefing
-            .generate_briefing(&owner, &settings)
+            .generate_briefing(&owner, &settings, &audience)
             .await
             .map_err(JobError::Retryable)?;
         // Nothing to attach it to without a room and address, so skip the
@@ -396,6 +407,53 @@ mod tests {
             sent_events(&f).await,
             ["0 tasks, 0 habits, 0 bills, 0 holdings"]
         );
+    }
+
+    /// Given an item assigned to the owner, Then their private chat is told and
+    /// a group is not, whatever the cached room says about being direct.
+    #[tokio::test]
+    async fn only_a_private_default_room_gets_the_shared_items() {
+        use crate::application::shared_objects::test_support::{
+            assigned_list, readable, services_with, FakeRooms,
+        };
+        use crate::domain::shared_objects::ObjectKind;
+        for (room, shown) in [("!dm:x", true), ("!flat:x", false)] {
+            let pool = crate::db::pool::test_pool().await;
+            let rooms = Arc::new(FakeRooms::default());
+            rooms.room("!dm:x", &["@ann:x"]);
+            rooms.room("!flat:x", &["@ann:x", "@bob:x"]);
+            let list = assigned_list("Flat", &[("Bins", "@ann:x", Some("2026-01-01"))]);
+            rooms.share("!flat:x", ObjectKind::List, readable(list, true));
+            let (services, ids) = services_with(&pool, &rooms, &["ann"]).await;
+            let owner = ids[0];
+            let enabled = services.settings.modify(&owner, |s| {
+                s.briefing_enabled = true;
+                Ok(())
+            });
+            enabled.await.unwrap();
+            let cached = JoinedRoom::new(room, Some("Bot"), true);
+            services.rooms.remember(&owner, &cached).await.unwrap();
+            let f = Fixture {
+                pool,
+                services,
+                owner,
+            };
+            let fake = FakeOutbound::connected();
+            let handler = BriefingSendHandler::new(f.services.clone(), fake.clone());
+
+            let out = handler
+                .run(&ctx(Some(owner)), payload(today(&f).await))
+                .await;
+
+            assert!(out.is_ok(), "{out:?}");
+            let sends = fake.room_sends();
+            assert_eq!(sends[0].0, room);
+            assert_eq!(sends[0].2.contains("Bins"), shown, "{room}");
+            assert_eq!(
+                sent_events(&f).await,
+                ["0 tasks, 0 habits, 0 bills, 0 holdings"]
+            );
+        }
     }
 
     /// Frozen behaviour of the old loop: a failed send still records the day.

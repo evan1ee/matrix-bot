@@ -2,6 +2,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 
 use crate::application::accounts::AccountService;
 use crate::application::settings::SettingsService;
+use crate::application::shared_objects::{Audience, SharedObjectService};
 use crate::application::AppError;
 use crate::db::DbPool;
 use crate::domain::accounts::AccountId;
@@ -14,6 +15,7 @@ use crate::infrastructure::postgres::repositories::{self, outbox};
 pub mod audio_script;
 pub mod generator;
 pub mod models;
+mod shared;
 pub mod ticker;
 
 pub use models::{BriefingPayload, BriefingSummary, TickerPerformance};
@@ -23,23 +25,39 @@ pub struct BriefingService {
     pool: DbPool,
     settings: SettingsService,
     accounts: AccountService,
+    shared_objects: SharedObjectService,
 }
 
 impl BriefingService {
-    pub fn new(pool: DbPool, settings: SettingsService, accounts: AccountService) -> Self {
+    pub fn new(
+        pool: DbPool,
+        settings: SettingsService,
+        accounts: AccountService,
+        shared_objects: SharedObjectService,
+    ) -> Self {
         Self {
             pool,
             settings,
             accounts,
+            shared_objects,
         }
     }
 
+    pub fn with_shared_objects(mut self, shared_objects: SharedObjectService) -> Self {
+        self.shared_objects = shared_objects;
+        self
+    }
+
+    /// `audience` is everybody who will read the briefing. Only a private one
+    /// says what is assigned to the owner on shared lists.
     pub async fn generate_briefing(
         &self,
         owner_id: &AccountId,
         settings: &UserSettings,
+        audience: &Audience,
     ) -> anyhow::Result<BriefingPayload> {
-        generator::generate_briefing(&self.pool, owner_id, settings).await
+        let shared = &self.shared_objects;
+        generator::generate_briefing(&self.pool, shared, owner_id, settings, audience).await
     }
 
     /// Enqueues a `briefing.send` job for every active account whose briefing
