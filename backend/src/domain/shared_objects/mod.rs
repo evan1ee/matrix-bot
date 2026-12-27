@@ -14,7 +14,7 @@ mod operation;
 mod text;
 
 pub use balance::{settle_up, shares, Split, Transfer};
-pub use currency::{amount_text, decimals};
+pub use currency::{amount_text, decimals, parse_ledger_amount, LedgerAmountError};
 pub use index::{IndexedRoot, ScanState};
 pub use ledger::{
     check_ledger, reduce_ledger, EntryValue, Expense, LedgerAction, LedgerEntry, LedgerRefusal,

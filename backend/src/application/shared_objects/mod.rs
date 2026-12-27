@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use tracing::warn;
 
 pub use audience::Audience;
-pub use people::People;
+pub use people::{People, WhoError};
 pub use port::{
     Member, NoSharedRooms, ObjectReading, PortError, RootScan, SharedRoom, SharedRoomPort,
 };
