@@ -203,6 +203,25 @@ Remembers which rooms hold Halo lists and ledgers, because an encrypted room can
 - **When to scan** is `domain::shared_objects::ScanState::needs_scan`: never scanned, `gap_at >= scanned_at`, or an incomplete scan more than an hour old.
 - **Overlapping scans.** `finish_scan` keeps the scan that started last, whichever ends last; `mark_gap` keeps the latest gap.
 
+## Halo write log (`0021_shared_object_writes.sql`)
+
+One row per change the bot sent to a Halo list or ledger for an account: enough to undo it and to notice a repeated request. Only `infrastructure/postgres/repositories/shared_object_writes.rs` touches it.
+
+| Column | Meaning |
+|---|---|
+| `owner_id` | the account it was done for (cascade); in `OWNED_TABLES`, so a merge moves the rows |
+| `room_id`, `root_event_id`, `entry_id` | the object, and the item or expense in it |
+| `op_id` | Halo's id of the change and the Matrix transaction id; unique |
+| `op` | `item.add`, `item.check`, `item.remove`, `expense.add`, `expense.void` |
+| `fingerprint` | SHA-256 over account, object, operation and values; equal for equal requests |
+| `status` | `pending` (being sent, or interrupted), `sent` (with `event_id`), `failed` |
+| `undone_at` | when the entry was taken back, or found to be gone |
+
+- **No content.** The row holds no text, amount or name. The fingerprint is not a secret, though: somebody who can read the table can test a guess such as "Milk" against it.
+- **Logged before it is sent.** The row is committed as `pending` under an advisory lock on (account, object), and no transaction is open while sending. A row still pending after 60 seconds was interrupted; the next change or undo in that room looks its `op_id` up in the room and settles it.
+- **Repeats.** An equal row from the last 2 minutes answers a request, unless it failed, was undone, or its entry was removed since.
+- **Retention.** The hourly purge deletes rows older than 30 days. Undo looks back 24 hours.
+
 ## Migrations
 
 `db/migrate.rs::run_migrations` is the only migration mechanism: `sqlx::migrate!("./migrations")` applies every file in `backend/migrations/` in order, tracked in `_sqlx_migrations`, serialised across concurrent boots by sqlx's own advisory lock. Migrations are forward-only — a committed migration is never edited; a mistake is fixed by a new migration, not a rewritten old one.

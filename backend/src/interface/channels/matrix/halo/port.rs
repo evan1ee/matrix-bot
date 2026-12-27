@@ -23,7 +23,7 @@ use tracing::warn;
 use super::index::indexed_root;
 use super::{decode, read_object, trust, Decoded, RawEvent};
 use crate::application::shared_objects::{
-    Member, ObjectReading, PortError, RootScan, SharedRoom, SharedRoomPort,
+    Member, ObjectReading, OutgoingOperation, PortError, RootScan, SharedRoom, SharedRoomPort,
 };
 use crate::domain::shared_objects::Person;
 use crate::interface::channels::matrix::live_client::MatrixHandle;
@@ -183,6 +183,19 @@ impl SharedRoomPort for MatrixSharedRooms {
             },
             None => ObjectReading::Gone,
         })
+    }
+
+    // Halo ignores everything until sending is built.
+    async fn writes_as(&self, _: &str) -> Result<Option<Person>, PortError> {
+        Ok(None)
+    }
+
+    async fn send(&self, _: &str, _: &OutgoingOperation) -> Result<String, PortError> {
+        Err(PortError::Refused(anyhow!("sending is not built yet")))
+    }
+
+    async fn find_operation(&self, _: &str, _: &str, _: &str) -> Result<Option<String>, PortError> {
+        Err(PortError::Failed(anyhow!("sending is not built yet")))
     }
 }
 

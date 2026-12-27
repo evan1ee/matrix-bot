@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE shared_object_writes SET status = 'failed' WHERE id = $1 AND status = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "665705fdd4d5a6aa9e9e10bda7f639e17df193bc42abe9ec3f8ab51f3f291c88"
+}

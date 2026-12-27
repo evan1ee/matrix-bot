@@ -467,8 +467,10 @@ mod tests {
 
         sqlx::query!("INSERT INTO briefing_audio (owner_id, local_date, storage_key) VALUES ($1, '2026-10-31', 'k')", from.as_uuid()).execute(&pool).await.unwrap();
 
+        sqlx::query!("INSERT INTO shared_object_writes (owner_id, room_id, root_event_id, op_id, op, entry_id, fingerprint, status) VALUES ($1, '!r:x', '$1', 'op', 'item.add', 'a', 'f', 'sent')", from.as_uuid()).execute(&pool).await.unwrap();
+
         let preview = MergeService::preview(&pool, &from).await.unwrap();
-        assert_eq!(preview.total(), 27, "one row per owned table");
+        assert_eq!(preview.total(), 28, "one row per owned table");
 
         MergeService::merge(&pool, &from, &into).await.unwrap();
 

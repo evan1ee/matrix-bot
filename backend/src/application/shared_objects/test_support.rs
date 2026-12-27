@@ -1,14 +1,16 @@
 //! Rooms without a homeserver, for the tests of everything that shows shared
 //! lists and ledgers.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use sqlx::PgPool;
 
-use super::{Member, ObjectReading, PortError, RootScan, SharedRoom, SharedRoomPort};
+use super::{
+    Member, ObjectReading, OutgoingOperation, PortError, RootScan, SharedRoom, SharedRoomPort,
+};
 use crate::application::AppServices;
 use crate::domain::accounts::AccountId;
 use crate::domain::channels::PlatformIdentity;
@@ -28,7 +30,30 @@ struct State {
     failing: Vec<String>,
     incomplete_history: Vec<String>,
     scans: Vec<String>,
+    unverified: bool,
+    /// What the next attempts to send get; `Accepted` when it runs out.
+    answers: VecDeque<Answer>,
+    /// The `op_id` of every attempt.
+    attempts: Vec<String>,
+    /// What reached the rooms.
+    accepted: Vec<OutgoingOperation>,
+    unsearchable: bool,
 }
+
+/// What becomes of an attempt to send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Answer {
+    Accepted,
+    /// It reached the room, but the bot gets an error.
+    AcceptedButLost,
+    /// It reached the room, but the bot never hears back.
+    AcceptedThenSilence,
+    Failed,
+    Refused,
+    Silence,
+}
+
+pub(crate) const BOT: &str = "@bot:x";
 
 #[derive(Default)]
 pub(crate) struct FakeRooms(Mutex<State>);
@@ -82,6 +107,42 @@ impl FakeRooms {
     pub fn hide_history(&self, room_id: &str) {
         let mut state = self.0.lock().unwrap();
         state.incomplete_history.push(room_id.to_owned());
+    }
+
+    /// What `root` is now.
+    pub fn object(&self, root: &str) -> SharedObject {
+        let state = self.0.lock().unwrap();
+        let mut objects = state.objects.iter();
+        let (_, reading) = objects.find(|(o, _)| o.root_event_id == root).unwrap();
+        match reading {
+            ObjectReading::Readable { object, .. } => object.clone(),
+            other => panic!("not readable: {other:?}"),
+        }
+    }
+
+    /// Halo no longer counts what the bot does.
+    pub fn unverify_bot(&self) {
+        self.0.lock().unwrap().unverified = true;
+    }
+
+    /// What the next attempts to send get.
+    pub fn answer(&self, answers: &[Answer]) {
+        self.0.lock().unwrap().answers.extend(answers);
+    }
+
+    /// Nobody can tell whether a change is in a room.
+    pub fn make_unsearchable(&self, yes: bool) {
+        self.0.lock().unwrap().unsearchable = yes;
+    }
+
+    /// The `op_id` of every attempt to send so far.
+    pub fn attempts(&self) -> Vec<String> {
+        self.0.lock().unwrap().attempts.clone()
+    }
+
+    /// The changes that reached the rooms.
+    pub fn accepted(&self) -> Vec<OutgoingOperation> {
+        self.0.lock().unwrap().accepted.clone()
     }
 
     /// The rooms searched so far.
@@ -158,6 +219,54 @@ impl SharedRoomPort for FakeRooms {
             return Err(PortError::Failed(anyhow::anyhow!("no answer")));
         }
         Ok(reading)
+    }
+
+    async fn writes_as(&self, _: &str) -> Result<Option<Person>, PortError> {
+        let verified = !self.0.lock().unwrap().unverified;
+        Ok(verified.then(|| person(BOT)))
+    }
+
+    async fn send(&self, _: &str, operation: &OutgoingOperation) -> Result<String, PortError> {
+        let answer = {
+            let mut state = self.0.lock().unwrap();
+            state.attempts.push(operation.op_id.clone());
+            let answer = state.answers.pop_front().unwrap_or(Answer::Accepted);
+            use Answer::{Accepted, AcceptedButLost, AcceptedThenSilence};
+            let arrives = matches!(answer, Accepted | AcceptedButLost | AcceptedThenSilence);
+            let known = state.accepted.iter().any(|o| o.op_id == operation.op_id);
+            if arrives && !known {
+                state.accepted.push(operation.clone());
+                let root = &operation.root_event_id;
+                let mut objects = state.objects.iter_mut();
+                let (_, reading) = objects.find(|(o, _)| o.root_event_id == *root).unwrap();
+                if let ObjectReading::Readable { object, .. } = reading {
+                    *object = operation.write.done_to(object, &person(BOT));
+                }
+            }
+            answer
+        };
+        match answer {
+            Answer::Accepted => Ok(format!("$sent-{}", operation.op_id)),
+            Answer::AcceptedThenSilence | Answer::Silence => std::future::pending().await,
+            Answer::AcceptedButLost | Answer::Failed => {
+                Err(PortError::Failed(anyhow::anyhow!("no answer")))
+            }
+            Answer::Refused => Err(PortError::Refused(anyhow::anyhow!("forbidden"))),
+        }
+    }
+
+    async fn find_operation(
+        &self,
+        _: &str,
+        _: &str,
+        op_id: &str,
+    ) -> Result<Option<String>, PortError> {
+        let state = self.0.lock().unwrap();
+        if state.unsearchable {
+            return Err(PortError::Failed(anyhow::anyhow!("no answer")));
+        }
+        let found = state.accepted.iter().any(|o| o.op_id == op_id);
+        Ok(found.then(|| format!("$sent-{op_id}")))
     }
 }
 

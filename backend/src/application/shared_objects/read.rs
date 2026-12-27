@@ -8,6 +8,7 @@ use futures_util::{stream, StreamExt, TryStreamExt};
 use tokio::time::{timeout_at, Instant};
 use tracing::{info, warn};
 
+use super::delivery::too_slow;
 use super::people::People;
 use super::port::{ObjectReading, SharedRoom};
 use super::{matching, Audience, SharedObjectService};
@@ -23,13 +24,18 @@ pub const MAX_OBJECTS: usize = 10;
 /// Requests to the homeserver at once.
 const AT_ONCE: usize = 4;
 
-/// How long one answer may take.
+/// How long an answer, or a part of it, may take.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct TimeLimits {
     pub total: Duration,
     /// The part of `total` in which rooms may be searched for unknown lists;
     /// the rest is left for reading the known ones.
     pub scanning: Duration,
+    /// Asking the room one thing before or after a change.
+    pub checking: Duration,
+    /// All attempts to send a change, and the pause between two.
+    pub sending: Duration,
+    pub pause: Duration,
 }
 
 impl Default for TimeLimits {
@@ -37,6 +43,9 @@ impl Default for TimeLimits {
         Self {
             total: Duration::from_secs(20),
             scanning: Duration::from_secs(12),
+            checking: Duration::from_secs(10),
+            sending: Duration::from_secs(15),
+            pause: Duration::from_millis(500),
         }
     }
 }
@@ -45,6 +54,7 @@ impl Default for TimeLimits {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedObject {
     pub room_id: String,
+    pub root_event_id: String,
     /// `None` for a room without a name.
     pub room_name: Option<String>,
     pub kind: ObjectKind,
@@ -155,9 +165,7 @@ impl SharedObjectService {
         let deadline = start + self.limits.total;
         let (rooms, people) = timeout_at(deadline, self.rooms_in_scope(account, audience))
             .await
-            .map_err(|_| {
-                AppError::Conflict("Matrix took too long to answer. Try again in a moment.".into())
-            })??;
+            .map_err(|_| too_slow())??;
 
         let scan_until = start + self.limits.scanning;
         let scanned: Vec<bool> = stream::iter(rooms.clone())
@@ -213,6 +221,7 @@ impl SharedObjectService {
             };
             overview.objects.push(ListedObject {
                 room_id: root.room_id,
+                root_event_id: root.root_event_id,
                 room_name: room.name.clone(),
                 kind: root.kind,
                 content,
@@ -229,6 +238,17 @@ impl SharedObjectService {
         audience: &Audience,
         name: &str,
     ) -> Result<Search, AppError> {
+        self.search(account, audience, name, None).await
+    }
+
+    /// [`Self::find`] among the objects of one `kind`, or of both.
+    pub(super) async fn search(
+        &self,
+        account: &AccountId,
+        audience: &Audience,
+        name: &str,
+        kind: Option<ObjectKind>,
+    ) -> Result<Search, AppError> {
         if name.trim().is_empty() {
             return Err("Say which list or ledger you mean.".into());
         }
@@ -236,6 +256,7 @@ impl SharedObjectService {
             mut objects,
             omissions,
         } = self.overview(account, audience).await?;
+        objects.retain(|object| kind.is_none_or(|kind| object.kind == kind));
         let titles: Vec<Option<&str>> = objects.iter().map(ListedObject::title).collect();
         let found = match matching::matches(name, &titles).as_slice() {
             [] => Found::Nothing,

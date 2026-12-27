@@ -51,6 +51,13 @@ impl People {
         self.asking.contains(person)
     }
 
+    /// Every member but the bot, in the order of their ids.
+    pub fn everyone(&self) -> Vec<Person> {
+        let mut everyone: Vec<Person> = self.members.iter().map(|m| m.person.clone()).collect();
+        everyone.sort();
+        everyone
+    }
+
     /// The member `name` means: the one with this id, else with this display
     /// name, else with this name in front of the server. `me` is the person
     /// asking, who wrote as `sender` if that is known.
@@ -122,7 +129,7 @@ pub enum WhoError {
 
 impl From<WhoError> for AppError {
     fn from(err: WhoError) -> Self {
-        Self::Validation(err.to_string())
+        Self::Validation(format!("{err}."))
     }
 }
 

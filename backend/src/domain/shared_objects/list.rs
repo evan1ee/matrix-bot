@@ -39,6 +39,22 @@ impl NewItem {
             due,
         })
     }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn assignee(&self) -> Option<&Person> {
+        self.assignee.as_ref()
+    }
+
+    pub fn due(&self) -> Option<&str> {
+        self.due.as_deref()
+    }
 }
 
 /// The message that creates a list.
@@ -159,6 +175,25 @@ impl ListState {
         self.closed
     }
 
+    /// Does what `sender` asks, or nothing if Halo would refuse it.
+    pub(super) fn carry_out(&mut self, sender: &Person, action: ListAction) {
+        if check_list(self, sender, &action).is_ok() {
+            apply(self, sender.clone(), action);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn closed(mut self) -> Self {
+        let creator = self.creator.clone();
+        self.carry_out(&creator, ListAction::Close);
+        self
+    }
+
+    /// Whether an item with this id was on the list and is no longer.
+    pub fn was_removed(&self, id: &str) -> bool {
+        self.used_ids.contains(id) && self.item(id).is_err()
+    }
+
     fn item(&self, id: &str) -> Result<&ListItem, ListRefusal> {
         self.items
             .iter()
@@ -208,9 +243,7 @@ pub fn reduce_list(root: ListRoot, creator: Person, ops: Vec<Operation<ListActio
     };
     for op in in_order(ops) {
         if let Some(action) = op.action {
-            if check_list(&state, &op.sender, &action).is_ok() {
-                apply(&mut state, op.sender, action);
-            }
+            state.carry_out(&op.sender, action);
         }
     }
     state

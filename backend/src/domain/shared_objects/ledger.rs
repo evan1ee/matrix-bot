@@ -62,8 +62,16 @@ impl Expense {
         })
     }
 
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
     pub fn payer(&self) -> &Person {
         &self.payer
+    }
+
+    pub fn amount_minor(&self) -> i64 {
+        self.amount_minor
     }
 
     pub fn description(&self) -> &str {
@@ -197,6 +205,13 @@ impl LedgerState {
         settle_up(&self.balances)
     }
 
+    /// Does what `sender` asks, or nothing if Halo would refuse it.
+    pub(super) fn carry_out(&mut self, sender: &Person, action: LedgerAction) {
+        if check_ledger(self, sender, &action).is_ok() {
+            apply(self, sender.clone(), action);
+        }
+    }
+
     fn position(&self, action: &LedgerAction) -> Option<usize> {
         self.entries
             .iter()
@@ -283,9 +298,7 @@ pub fn reduce_ledger(
     };
     for op in in_order(ops) {
         if let Some(action) = op.action {
-            if check_ledger(&state, &op.sender, &action).is_ok() {
-                apply(&mut state, op.sender, action);
-            }
+            state.carry_out(&op.sender, action);
         }
     }
     state

@@ -12,6 +12,7 @@ mod ledger;
 mod list;
 mod operation;
 mod text;
+mod write;
 
 pub use balance::{settle_up, shares, Split, Transfer};
 pub use currency::{amount_text, decimals, parse_ledger_amount, LedgerAmountError};
@@ -26,6 +27,10 @@ pub use list::{
 };
 pub use operation::{in_order, Operation};
 pub use text::{is_due_date, is_entry_id, is_readable_text};
+pub use write::{
+    expense_to_add, item_to_add, plain, LoggedWrite, Write, WriteKind, WriteRefusal, WriteStatus,
+    INTERRUPTED_AFTER, SAME_REQUEST, UNDO_WITHIN,
+};
 
 /// Longest Matrix user id the spec allows, in bytes.
 const PERSON_MAX_BYTES: usize = 255;

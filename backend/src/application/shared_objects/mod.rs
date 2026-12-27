@@ -1,7 +1,9 @@
-//! Halo's shared lists and expense ledgers: who may see which, and reading
-//! them. The rooms are the source of truth; only an index is stored here.
+//! Halo's shared lists and expense ledgers: who may see which, reading them and
+//! adding to them. The rooms are the source of truth; only an index and a log
+//! of the bot's own changes are stored here, neither with any content.
 
 mod audience;
+mod delivery;
 mod matching;
 mod people;
 mod port;
@@ -10,8 +12,13 @@ mod read;
 pub(crate) mod test_support;
 #[cfg(test)]
 mod tests;
+mod undo;
+mod write;
+#[cfg(test)]
+mod write_tests;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
@@ -20,11 +27,13 @@ use tracing::warn;
 pub use audience::Audience;
 pub use people::{People, WhoError};
 pub use port::{
-    Member, NoSharedRooms, ObjectReading, PortError, RootScan, SharedRoom, SharedRoomPort,
+    Member, NoSharedRooms, ObjectReading, OutgoingOperation, PortError, RootScan, SharedRoom,
+    SharedRoomPort,
 };
 pub use read::{
     Content, Found, LedgerReading, ListedObject, Omissions, Overview, Search, MAX_OBJECTS,
 };
+pub use write::{Change, NewExpense, Receipt, Requester, SplitWith, Written};
 
 use self::read::TimeLimits;
 use crate::application::identity::IdentityService;
@@ -32,7 +41,9 @@ use crate::application::AppError;
 use crate::domain::accounts::AccountId;
 use crate::domain::channels::Channel;
 use crate::domain::shared_objects::{IndexedRoot, Person};
-use crate::infrastructure::postgres::repositories::shared_objects as repo;
+use crate::infrastructure::postgres::repositories::{
+    shared_object_writes as log, shared_objects as repo,
+};
 
 #[derive(Clone)]
 pub struct SharedObjectService {
@@ -72,6 +83,11 @@ impl SharedObjectService {
     /// Forgets a room the bot is no longer in.
     pub async fn forget_room(&self, room_id: &str) -> Result<(), AppError> {
         Ok(repo::forget_room(&self.pool, room_id).await?)
+    }
+
+    /// Forgets what was changed more than `older_than` ago.
+    pub async fn purge_writes(&self, older_than: Duration) -> Result<u64, AppError> {
+        Ok(log::purge(&self.pool, Utc::now() - older_than).await?)
     }
 
     /// The rooms whose lists `audience` may see, and the account's Matrix ids.

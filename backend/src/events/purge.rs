@@ -8,11 +8,16 @@ use tracing::{info, warn};
 
 use crate::application::identity::LinkService;
 use crate::application::outbox::OutboxService;
+use crate::application::shared_objects::SharedObjectService;
 use crate::events::EventsConfig;
+
+/// How long the log of changes to shared objects is kept.
+const KEEP_WRITES: Duration = Duration::from_secs(30 * 86_400);
 
 pub(crate) async fn run(
     outbox: OutboxService,
     link: LinkService,
+    shared_objects: SharedObjectService,
     config: Arc<EventsConfig>,
     shutdown: CancellationToken,
 ) {
@@ -31,6 +36,13 @@ pub(crate) async fn run(
             Ok(0) => {}
             Ok(n) => info!(deleted = n, "Purged expired link tokens"),
             Err(err) => warn!(error = %err, "Link token purge failed; retrying next interval"),
+        }
+        match shared_objects.purge_writes(KEEP_WRITES).await {
+            Ok(0) => {}
+            Ok(n) => info!(deleted = n, "Purged old shared object writes"),
+            Err(err) => {
+                warn!(error = %err, "Shared object write purge failed; retrying next interval");
+            }
         }
     }
 }

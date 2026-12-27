@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE shared_object_writes SET undone_at = $5 WHERE owner_id = $1 AND root_event_id = $2 AND op = $3 AND entry_id = $4 AND undone_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a5e2e9b0a6b8c1abf13dc3e1d95eafe5aa16f296828ce29eced76ed48ae7987b"
+}

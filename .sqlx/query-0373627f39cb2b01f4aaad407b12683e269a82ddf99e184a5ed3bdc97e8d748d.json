@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE shared_object_writes SET created_at = created_at - $1 * INTERVAL '1 second'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0373627f39cb2b01f4aaad407b12683e269a82ddf99e184a5ed3bdc97e8d748d"
+}

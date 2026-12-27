@@ -43,6 +43,33 @@ pub fn is_due_date(date: &str) -> bool {
         && rest.is_none()
 }
 
+/// A text to put into a shared object, without the spaces around it. Halo's
+/// clients disagree on what is blank, so one of them would drop a text that
+/// only has characters nobody sees.
+pub(super) fn writable(text: &str) -> Result<String, SharedObjectError> {
+    let unseen = |c: char| {
+        c.is_whitespace()
+            || c.is_control()
+            || matches!(
+                c,
+                '\u{ad}'
+                    | '\u{61c}'
+                    | '\u{180e}'
+                    | '\u{200b}'..='\u{200f}'
+                    | '\u{202a}'..='\u{202e}'
+                    | '\u{2060}'..='\u{206f}'
+                    | '\u{fe00}'..='\u{fe0f}'
+                    | '\u{feff}'
+            )
+    };
+    let text = text.trim();
+    valid_text(text)?;
+    if text.chars().all(unseen) {
+        return Err(SharedObjectError::Text);
+    }
+    Ok(text.to_owned())
+}
+
 pub(super) fn valid_text(text: &str) -> Result<(), SharedObjectError> {
     is_readable_text(text)
         .then_some(())

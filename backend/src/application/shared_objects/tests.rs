@@ -222,6 +222,7 @@ async fn what_was_read_in_time_is_shown_with_a_notice() {
     service.limits = TimeLimits {
         total: Duration::from_secs(3),
         scanning: Duration::from_secs(2),
+        ..TimeLimits::default()
     };
     let started = std::time::Instant::now();
     let overview = service.overview(&accounts[0], &in_room(GROUP)).await;
