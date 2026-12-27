@@ -2,8 +2,11 @@
 
 #[cfg(test)]
 mod conformance;
+mod port;
+mod trust;
 mod wire;
 
+pub use port::MatrixSharedRooms;
 pub use wire::{decode, read_object, root_kind, Decoded, RawEvent};
 
 /// The content key of an Interactive Message: a list, ledger, card, …

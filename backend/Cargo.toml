@@ -77,6 +77,10 @@ tower = { version = "0.5.3", features = ["util"] }
 # `test-util` for `tokio::time::pause()` in the shutdown-bound tests.
 tokio = { version = "1", features = ["full", "test-util"] }
 tempfile = "3"
+# A homeserver on localhost, for the tests that read rooms.
+matrix-sdk = { version = "0.18", features = ["testing"] }
+matrix-sdk-test = "0.18"
+wiremock = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 openssl = { version = "0.10", features = ["vendored"] }
