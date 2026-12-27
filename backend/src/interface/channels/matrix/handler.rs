@@ -72,6 +72,14 @@ pub fn register_handlers(
                     return;
                 }
 
+                // Before anything answers: a question about lists may follow at once.
+                crate::interface::channels::matrix::halo::index::record(
+                    &services.shared_objects,
+                    room.room_id().as_str(),
+                    raw.get(),
+                )
+                .await;
+
                 let is_direct = match room.members(RoomMemberships::JOIN).await {
                     Ok(members) if members.len() == 2 => {
                         members.iter().any(|m| m.user_id() == own_id)

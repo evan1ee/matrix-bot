@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 mod conformance;
+pub mod index;
 mod port;
 mod trust;
 mod wire;

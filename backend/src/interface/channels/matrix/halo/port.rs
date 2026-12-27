@@ -20,11 +20,12 @@ use serde_json::Value;
 use tokio::time::{timeout, timeout_at, Instant};
 use tracing::warn;
 
-use super::{decode, read_object, root_kind, trust, Decoded, RawEvent};
+use super::index::indexed_root;
+use super::{decode, read_object, trust, Decoded, RawEvent};
 use crate::application::shared_objects::{
     Member, ObjectReading, PortError, RootScan, SharedRoom, SharedRoomPort,
 };
-use crate::domain::shared_objects::{IndexedRoot, Person};
+use crate::domain::shared_objects::Person;
 use crate::interface::channels::matrix::live_client::MatrixHandle;
 use crate::interface::channels::matrix::rooms::{is_joined_member, room_display_name};
 
@@ -121,7 +122,8 @@ impl SharedRoomPort for MatrixSharedRooms {
                 if event.kind.is_utd() {
                     all_readable = false;
                 }
-                scan.roots.extend(indexed_root(room_id, event));
+                scan.roots
+                    .extend(indexed_root(room_id, event.raw().json().get()));
             }
             // A server at the start of the room gives no token, or the same one again.
             if page.end.is_none() || page.end == from {
@@ -284,16 +286,6 @@ impl Fetched {
             counts,
         }
     }
-}
-
-fn indexed_root(room_id: &str, event: &TimelineEvent) -> Option<IndexedRoot> {
-    let kind = root_kind(event.raw().json().get())?;
-    Some(IndexedRoot {
-        room_id: room_id.to_owned(),
-        root_event_id: event.event_id()?.to_string(),
-        kind,
-        created_ts: event.raw().get_field("origin_server_ts").ok()??,
-    })
 }
 
 async fn any_known_member(room: &Room, people: &[Person]) -> bool {
