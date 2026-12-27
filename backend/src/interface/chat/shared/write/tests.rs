@@ -235,12 +235,7 @@ async fn what_is_incomplete_gets_help() {
 async fn a_name_from_a_room_cannot_become_html() {
     let chat = chat().await;
     let evil = "<img src=x>";
-    let texts = vec![evil; OVERVIEW_LINES];
-    let texts: Vec<String> = texts
-        .iter()
-        .enumerate()
-        .map(|(n, text)| format!("{text}{n}"))
-        .collect();
+    let texts: Vec<String> = (0..OVERVIEW_LINES).map(|n| format!("{evil}{n}")).collect();
     let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
     chat.rooms.share_list("!flat:x", evil, &texts);
     for args in [
