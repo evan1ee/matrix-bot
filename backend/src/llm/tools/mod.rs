@@ -1,3 +1,4 @@
+use crate::application::shared_objects::Audience;
 use crate::db::DbPool;
 use crate::domain::accounts::AccountId;
 pub mod bills;
@@ -12,6 +13,7 @@ pub mod life;
 pub mod portfolio;
 pub mod reminder;
 pub mod settings;
+pub mod shared;
 pub mod todo;
 pub mod todo_steps;
 pub mod webhooks;
@@ -30,10 +32,11 @@ impl ToolRegistry {
         pool: &DbPool,
         owner_id: &AccountId,
         room_id: &str,
+        audience: &Audience,
         name: &str,
         args_json: &str,
     ) -> Result<String, String> {
-        executor::execute(services, pool, owner_id, room_id, name, args_json).await
+        executor::execute(services, pool, owner_id, room_id, audience, name, args_json).await
     }
 }
 
@@ -57,8 +60,10 @@ mod tests {
     #[tokio::test]
     async fn test_tool_definitions() {
         let defs = ToolRegistry::get_tool_definitions();
-        assert_eq!(defs.len(), 61);
+        assert_eq!(defs.len(), 63);
         let names: Vec<_> = defs.iter().map(|d| d.function.name.as_str()).collect();
+        assert!(names.contains(&"list_shared_objects"));
+        assert!(names.contains(&"get_shared_object"));
         assert!(names.contains(&"get_my_tasks"));
         assert!(names.contains(&"add_todo"));
         assert!(names.contains(&"complete_todo"));
@@ -130,6 +135,7 @@ mod tests {
                 &db.pool,
                 &a,
                 "!room:a",
+                &Audience::Nobody,
                 "add_todo",
                 &args,
             )
@@ -160,6 +166,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "add_todo",
             r#"{"text":"Buy oat milk","priority":"high","due_in_minutes":60}"#,
         )
@@ -172,6 +179,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "complete_todo",
             r#"{"text_search":"oat milk"}"#,
         )
@@ -184,10 +192,12 @@ mod tests {
     async fn test_execute_finance_and_reminder_tools() {
         let (db, owner) = setup_db().await;
 
-        let fin_res = ToolRegistry::execute_tool( &crate::application::AppServices::new(&db.pool),
+        let fin_res = ToolRegistry::execute_tool(
+            &crate::application::AppServices::new(&db.pool),
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "record_finance_entry",
             r#"{"amount":"15.50","direction":"expense","note":"Lunch with team","category":"Food"}"#,
         )
@@ -201,6 +211,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "set_reminder",
             r#"{"message":"Check staging logs","in_minutes":30}"#,
         )
@@ -218,6 +229,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "deposit_portfolio_cash",
             r#"{"amount":"2000.00","currency":"USD"}"#,
         )
@@ -230,6 +242,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "buy_portfolio_holding",
             r#"{"symbol":"AAPL","quantity":"5","price":"150.00","currency":"USD"}"#,
         )
@@ -248,6 +261,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "deposit_portfolio_cash",
             r#"{"amount":"5000.00","currency":"USD"}"#,
         )
@@ -260,6 +274,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "buy_portfolio_holding",
             r#"{"symbol":"AAPL","quantity":"10","price":"150.00","currency":"USD"}"#,
         )
@@ -272,6 +287,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "get_portfolio_holding",
             r#"{"symbol":"AAPL"}"#,
         )
@@ -286,6 +302,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "sell_portfolio_holding",
             r#"{"symbol":"AAPL","quantity":"4","price":"180.00"}"#,
         )
@@ -300,6 +317,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "withdraw_portfolio_cash",
             r#"{"amount":"500.00","currency":"USD"}"#,
         )
@@ -318,6 +336,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "create_portfolio_price_alert",
             r#"{"symbol":"BTC-USD","condition":"gte","target_price":"70000.00"}"#,
         )
@@ -332,6 +351,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "get_portfolio_price_alerts",
             r#"{"active_only":true}"#,
         )
@@ -345,6 +365,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "cancel_portfolio_price_alert",
             r#"{"symbol":"BTC-USD"}"#,
         )
@@ -358,6 +379,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "get_portfolio_performance_history",
             r#"{"timeframe":"1m","currency":"USD"}"#,
         )
@@ -376,6 +398,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "record_finance_entry",
             r#"{"amount":"45.00","direction":"expense","note":"Groceries","category":"Food"}"#,
         )
@@ -388,6 +411,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "record_finance_entry",
             r#"{"amount":"20.00","direction":"expense","note":"Metro pass","category":"Transit"}"#,
         )
@@ -400,6 +424,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "list_finance_transactions",
             r#"{"limit":5}"#,
         )
@@ -414,6 +439,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "get_spending_by_category",
             r#"{"days":30}"#,
         )
@@ -428,10 +454,12 @@ mod tests {
         let (db, owner) = setup_db().await;
 
         // LLM calls record_finance_entry with number amount, entry_type, description, occurred_at
-        let res = ToolRegistry::execute_tool( &crate::application::AppServices::new(&db.pool),
+        let res = ToolRegistry::execute_tool(
+            &crate::application::AppServices::new(&db.pool),
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "record_finance_entry",
             r#"{"category":"Food","description":"纽仕兰4.0全脂纯牛奶 250ml*24盒","entry_type":"expense","amount":87.70,"currency":"CNY","occurred_at":"2026-09-09"}"#,
         )
@@ -472,6 +500,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "create_habit",
             r#"{"name":"Morning Run","frequency":"daily"}"#,
         )
@@ -485,6 +514,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "log_habit",
             r#"{"name":"Morning Run","completed":true}"#,
         )
@@ -498,6 +528,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "log_life_day",
             r#"{"mood":"amazing","activities":["Running","Coding"],"note":"Great day!"}"#,
         )
@@ -511,6 +542,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "record_footprint",
             r#"{"title":"Coffee Shop","category":"cafe","latitude":37.7749,"longitude":-122.4194}"#,
         )
@@ -524,6 +556,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "get_weekly_retrospective",
             r#"{}"#,
         )
@@ -532,10 +565,12 @@ mod tests {
         assert!(retro_res.contains("Weekly Executive Retrospective"));
 
         // 6. Bookmarks
-        let save_res = ToolRegistry::execute_tool( &crate::application::AppServices::new(&db.pool),
+        let save_res = ToolRegistry::execute_tool(
+            &crate::application::AppServices::new(&db.pool),
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "save_bookmark",
             r#"{"url":"https://example.com/rust-guide","title":"Rust Guide","tags":["rust","programming"]}"#,
         )
@@ -549,6 +584,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "get_my_bookmarks",
             r#"{"tag":"rust"}"#,
         )
@@ -567,6 +603,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "add_todo",
             r#"{"text":"Task to update","priority":"low"}"#,
         )
@@ -580,6 +617,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "update_todo",
             &format!(
                 r#"{{"id":{},"text":"Task updated","priority":"high"}}"#,
@@ -596,6 +634,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "delete_todo",
             &format!(r#"{{"id":{}}}"#, todo_id),
         )
@@ -609,6 +648,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "set_reminder",
             r#"{"message":"Doctor appointment","in_minutes":120}"#,
         )
@@ -622,6 +662,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "cancel_reminder",
             &format!(r#"{{"id":{}}}"#, rem_id),
         )
@@ -635,6 +676,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "create_recurring_bill",
             r#"{"name":"Netflix","amount":"15.99","currency":"USD","category":"subscriptions"}"#,
         )
@@ -649,6 +691,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "delete_recurring_bill",
             &format!(r#"{{"id":{}}}"#, bill_id),
         )
@@ -662,6 +705,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "create_habit",
             r#"{"name":"Daily Pushups","category":"fitness"}"#,
         )
@@ -675,6 +719,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "delete_habit",
             &format!(r#"{{"id":{}}}"#, habit_id),
         )
@@ -688,6 +733,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "get_daily_log",
             r#"{}"#,
         )
@@ -701,6 +747,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "update_my_settings",
             r#"{"timezone":"America/New_York","currency":"EUR"}"#,
         )
@@ -715,6 +762,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "get_my_webhooks",
             r#"{}"#,
         )
@@ -760,6 +808,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "evaluate_portfolio_rebalance",
             r#"{"targets":{"AAPL":50.0,"BTC":50.0},"threshold_pct":5.0}"#,
         )
@@ -790,6 +839,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "audit_monthly_finances",
             r#"{"spike_threshold_pct":15.0}"#,
         )
@@ -832,6 +882,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "evaluate_bill_due_adequacy",
             r#"{"days_ahead":14}"#,
         )
@@ -862,6 +913,7 @@ mod tests {
             &db.pool,
             &owner,
             "!room:a",
+            &Audience::Nobody,
             "evaluate_habit_consistency",
             r#"{}"#,
         )
@@ -882,6 +934,7 @@ mod tests {
             &db.pool,
             owner,
             "!room:a",
+            &Audience::Nobody,
             name,
             &args.to_string(),
         )

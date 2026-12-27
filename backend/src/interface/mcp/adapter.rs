@@ -1,3 +1,4 @@
+use crate::application::shared_objects::Audience;
 use crate::db::DbPool;
 use tracing::{debug, warn};
 
@@ -37,7 +38,18 @@ pub async fn call_mcp_tool(
         .unwrap_or_else(|| "{}".to_string());
 
     // Use "mcp" as the synthetic room identifier so actions are tagged with an MCP origin
-    match executor::execute(services, pool, owner_id, "mcp", &params.name, &args_str).await {
+    // Only the owner of the token reads the result.
+    let audience = Audience::Private;
+    let result = executor::execute(
+        services,
+        pool,
+        owner_id,
+        "mcp",
+        &audience,
+        &params.name,
+        &args_str,
+    );
+    match result.await {
         Ok(output) => CallToolResult {
             content: vec![ToolContent::Text { text: output }],
             is_error: Some(false),

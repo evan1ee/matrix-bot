@@ -18,6 +18,11 @@ pub struct LlmTurnContext<'a> {
     /// than the bot, OCR text), so the turn is tainted from the start: see
     /// `llm::guard`.
     pub untrusted_input: bool,
+    /// The message came from a one-to-one chat with the bot. Decides, with
+    /// `on_web`, who reads the answer: see `llm::audience`.
+    pub is_direct: bool,
+    /// The answer goes to the signed-in user's web app, not to `room_id`.
+    pub on_web: bool,
     /// Cancelled when the caller stops the turn. `run_turn` checks it only at
     /// safe points (an LLM call, the top of a round, before the summary),
     /// never while a tool round runs; `None` for channels that cannot stop.
@@ -29,6 +34,18 @@ impl<'a> LlmTurnContext<'a> {
     /// actually embedded some calls this.
     pub fn with_untrusted_input(mut self) -> Self {
         self.untrusted_input = true;
+        self
+    }
+
+    /// Says whether the message came from a one-to-one chat with the bot.
+    pub fn in_direct_chat(mut self, is_direct: bool) -> Self {
+        self.is_direct = is_direct;
+        self
+    }
+
+    /// Says that only the signed-in user reads the answer.
+    pub fn on_web(mut self) -> Self {
+        self.on_web = true;
         self
     }
 
@@ -54,6 +71,8 @@ impl<'a> LlmTurnContext<'a> {
             room_id,
             progress,
             untrusted_input: false,
+            is_direct: false,
+            on_web: false,
             cancel: None,
         }
     }

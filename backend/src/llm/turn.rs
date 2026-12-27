@@ -82,6 +82,8 @@ pub async fn run_turn(
         .map_err(|e| AiError::Db(e.to_string()))?
     };
 
+    let audience = super::audience::of_turn(ctx, &conversation.room_id).await;
+
     if let Some(sink) = ctx.progress {
         sink.report_conversation(&conversation.id).await;
     }
@@ -267,6 +269,7 @@ pub async fn run_turn(
 
                     let outcomes = super::tool_round::run_calls(
                         ctx,
+                        &audience,
                         &tool_calls,
                         tainted,
                         iteration,
@@ -302,7 +305,7 @@ pub async fn run_turn(
                             &conversation.id,
                             &outcome.call_id,
                             &outcome.name,
-                            &outcome.result,
+                            guard::stored_result(&outcome.name, &outcome.result),
                             ToolStepOutcome::from(&outcome),
                         )
                         .await

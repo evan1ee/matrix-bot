@@ -24,6 +24,7 @@ pub async fn process_image(
     services: &crate::application::AppServices,
     ai: &crate::config::AiEnvConfig,
     conversation: &str,
+    is_direct: bool,
     owner_id: &AccountId,
     caption: Option<&str>,
     image_bytes: &[u8],
@@ -95,6 +96,7 @@ pub async fn process_image(
     // tainted and sensitive tools wait for the user's confirmation.
     let turn_ctx =
         crate::llm::LlmTurnContext::new(services, &db.pool, ai, owner_id, conversation, progress)
+            .in_direct_chat(is_direct)
             .with_untrusted_input();
     match crate::llm::run_turn(&turn_ctx, &ai_prompt, None).await {
         Ok(ai_turn) => MediaReply {

@@ -31,6 +31,10 @@ protects.
    binary cannot open a store that the 0.18 binary has migrated. This is the
    only way back if the new binary's first boot goes wrong; rollback (§5)
    restores `data/` and, if needed, the dump.
+   Keep `data/bot_store/` for another reason too: after a fresh bot login the
+   keys of old messages come from the backup, which does not prove who sent
+   them. The bot then can no longer show any list or expense ledger that was
+   shared before, and people have to start new ones.
 4. Set `.env`'s `DATABASE_URL` to the production PostgreSQL URL. The new
    binary refuses a `sqlite://` URL at boot (`Config::validate`).
 

@@ -143,6 +143,13 @@ impl RoomService {
             .collect()
     }
 
+    /// Whether `destination` is one of the account's own private chats on
+    /// another channel, as [`Self::non_matrix_destinations`] lists them.
+    pub async fn is_own_destination(&self, account_id: &AccountId, destination: &str) -> bool {
+        let own = self.non_matrix_destinations(account_id).await;
+        own.iter().any(|room| room.room_id() == destination)
+    }
+
     /// The room an action is delivered to when it names none; see
     /// [`domain::default_room`] for the priority order. Falls back to the
     /// first linked non-Matrix channel identity (`telegram:<id>`, `email:<addr>`,

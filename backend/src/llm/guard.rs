@@ -7,6 +7,7 @@
 //! claims success without a successful tool call is corrected.
 
 use super::agent::sandbox::is_sensitive_tool;
+use super::tools::shared::SHARED_TOOLS;
 use crate::domain::chat::escape_wrapped_content;
 
 /// Marks the start of a reply that claims an action was done (the D2
@@ -24,6 +25,9 @@ const OUTSIDE_CONTENT_TOOLS: &[&str] = &[
     "knowledge_get_note",
     // Bookmark titles and descriptions are fetched from the web.
     "get_my_bookmarks",
+    // Other people in the room write these.
+    "list_shared_objects",
+    "get_shared_object",
 ];
 
 /// Asks the model to retry honestly. It names no language, so the model
@@ -32,6 +36,16 @@ pub const CORRECTION_MESSAGE: &str = "No tool call succeeded in this turn, yet y
 
 /// Replaces a reply that still claims success after the correction.
 pub const UNRECORDED_NOTICE: &str = "⚠️ 未记录任何操作 / No action was recorded.";
+
+/// What the conversation history keeps of a tool result. Content of shared
+/// lists stays in their rooms: only that it was read is remembered.
+pub fn stored_result<'a>(tool_name: &str, result: &'a str) -> &'a str {
+    if SHARED_TOOLS.contains(&tool_name) {
+        r#"{"shared_content":"not stored"}"#
+    } else {
+        result
+    }
+}
 
 pub fn returns_outside_content(tool_name: &str) -> bool {
     OUTSIDE_CONTENT_TOOLS.contains(&tool_name)
@@ -87,6 +101,8 @@ mod tests {
             "knowledge_search",
             "knowledge_get_note",
             "get_my_bookmarks",
+            "list_shared_objects",
+            "get_shared_object",
         ] {
             assert!(returns_outside_content(tool), "{tool}");
         }

@@ -191,6 +191,7 @@ impl<'a> Attachment<'a> {
         services: &crate::application::AppServices,
         ai: &AiEnvConfig,
         room: &Room,
+        is_direct: bool,
         owner_id: &AccountId,
         media_bytes: &[u8],
         reporter: &StageReporter,
@@ -261,6 +262,7 @@ impl<'a> Attachment<'a> {
                     services,
                     ai,
                     conversation,
+                    is_direct,
                     owner_id,
                     media_bytes,
                     content
@@ -368,6 +370,7 @@ pub async fn handle_attachment(
         services,
         ai_config,
         room,
+        is_direct,
         &owner_id,
         &media_bytes,
         &reporter,

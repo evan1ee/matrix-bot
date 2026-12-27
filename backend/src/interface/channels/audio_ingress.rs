@@ -55,7 +55,8 @@ pub fn is_note_caption(caption: &str) -> bool {
     caption.starts_with("/note") || caption.starts_with("!note")
 }
 
-/// Transcribes `payload` for `sender` and answers it. Never panics and never
+/// Transcribes `payload` for `sender` and answers it. Only for a one-to-one
+/// chat: a voice message cannot address the bot in a group. Never panics and never
 /// returns an error: every failure is a reply the sender can act on.
 pub async fn ingest_audio(
     inbound: &Inbound,
@@ -109,6 +110,7 @@ pub async fn ingest_audio(
         services,
         &voice.ai,
         &storage,
+        true,
         &owner,
         payload.bytes(),
         mime,

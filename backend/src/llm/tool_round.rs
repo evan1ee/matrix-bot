@@ -6,6 +6,7 @@ use tracing::info;
 use super::context::LlmTurnContext;
 use super::guard;
 use super::tools::ToolRegistry;
+use crate::application::shared_objects::Audience;
 use crate::domain::llm::ToolStepOutcome;
 use crate::infrastructure::inference::llm::ToolCall;
 
@@ -36,6 +37,7 @@ impl From<&ToolOutcome> for ToolStepOutcome {
 /// Runs every call of one round concurrently, in the model's order.
 pub async fn run_calls(
     ctx: &LlmTurnContext<'_>,
+    audience: &Audience,
     tool_calls: &[ToolCall],
     tainted: bool,
     round: usize,
@@ -65,6 +67,7 @@ pub async fn run_calls(
             ctx.pool,
             ctx.owner_id,
             ctx.room_id,
+            audience,
             &name,
             &call.function.arguments,
         )

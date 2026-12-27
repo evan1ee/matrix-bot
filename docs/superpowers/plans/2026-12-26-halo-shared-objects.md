@@ -263,41 +263,41 @@ pub enum LedgerReading { Complete(LedgerState), Partial { title: String, currenc
 
 `Partial` has no balances, so no interface can show them by accident.
 
-- [ ] `SharedObjectService::{overview, find}` take the account and an `Audience`. `AppServices::with_shared_rooms(Arc<dyn SharedRoomPort>)`, default `NoSharedRooms`, which answers "Matrix is not connected".
-- [ ] Limits: 10 newest objects, 4 at a time, 20 s in total. Whatever was cut off is part of the result, so every interface must say it.
-- [ ] Matching: case-insensitive whole name, then a unique start, then a unique part. Several matches return the candidates.
-- [ ] Tests with a fake port: every row of spec §7; a person who left gets the unknown-name answer; two rooms in one audience give nothing; a private chat of the bot with someone else is not private for this account; one undecryptable entry gives `Partial`; a root nobody can prove is listed without content; a redacted root leaves the index; the time limit returns what was read, with a notice.
-- [ ] Commit `feat: add the shared object service`.
+- [x] `SharedObjectService::{overview, find}` take the account and an `Audience`. `AppServices::with_shared_rooms(Arc<dyn SharedRoomPort>)`, default `NoSharedRooms`, which answers "Matrix is not connected".
+- [x] Limits: 10 newest objects, 4 at a time, 20 s in total. Whatever was cut off is part of the result, so every interface must say it.
+- [x] Matching: case-insensitive whole name, then a unique start, then a unique part. Several matches return the candidates.
+- [x] Tests with a fake port: every row of spec §7; a person who left gets the unknown-name answer; two rooms in one audience give nothing; a private chat of the bot with someone else is not private for this account; one undecryptable entry gives `Partial`; a root nobody can prove is listed without content; a redacted root leaves the index; the time limit returns what was read, with a notice.
+- [x] Commit `feat: add the shared object service`.
 
 ### Task 10: Reading from Matrix
 
 **Files:** new `interface/channels/matrix/halo/{port,trust}.rs`; `interface/channels/matrix/rooms.rs` (share `is_joined_member`); `backend/Cargo.toml` dev-dependency `matrix-sdk` with `testing`.
 
-- [ ] `trust.rs`: a pure function from (encryption info, room encryption state, senders in violation) to `counts`. One test per row of spec §6.3, plus "unknown encryption state".
-- [ ] `read`: `Room::event` for the root, then `Room::relations` with `IncludeRelations::RelationsOfType(Reference)`, `limit` 100, at most 20 pages, following `next_batch_token`. Count undecryptable events. Ask the server afresh for member state rather than trusting a cached join.
-- [ ] `scan`: `Room::messages` backwards, at most 2,000 events or 15 s. Any undecryptable event makes the scan incomplete.
-- [ ] Tests with `MatrixMockServer`, all on localhost: two pages are joined; the page limit marks the object incomplete; a left member is not a member; an existing pin violation is seen by the one-time poll and a clean room does not block; a disconnected `MatrixHandle` gives `PortError::NotConnected`.
-- [ ] If `testing` cannot build next to the release features, stop and report. Do not test against a real server.
-- [ ] Commit `feat: read shared objects from Matrix`.
+- [x] `trust.rs`: a pure function from (encryption info, room encryption state, senders in violation) to `counts`. One test per row of spec §6.3, plus "unknown encryption state".
+- [x] `read`: `Room::event` for the root, then `Room::relations` with `IncludeRelations::RelationsOfType(Reference)`, `limit` 100, at most 20 pages, following `next_batch_token`. Count undecryptable events. Ask the server afresh for member state rather than trusting a cached join.
+- [x] `scan`: `Room::messages` backwards, at most 2,000 events or 15 s. Any undecryptable event makes the scan incomplete.
+- [x] Tests with `MatrixMockServer`, all on localhost: two pages are joined; the page limit marks the object incomplete; a left member is not a member; an existing pin violation is seen by the one-time poll and a clean room does not block; a disconnected `MatrixHandle` gives `PortError::NotConnected`.
+- [x] If `testing` cannot build next to the release features, stop and report. Do not test against a real server.
+- [x] Commit `feat: read shared objects from Matrix`.
 
 ### Task 11: Fill the index and wire it up
 
 **Files:** `handler.rs`, `sync_loop.rs`, `app.rs`; `docs/architecture.md`.
 
-- [ ] In the message handler, before dispatch, record a root found by `root_kind` for `m.text` and `m.notice`. A database error is logged and never stops the message.
-- [ ] Mark a gap when a sync response's timeline for a joined room is `limited`, and when an event arrives still encrypted (its key may come later). Forget a room when the bot leaves it.
-- [ ] In `app.rs`, create `BotHandles` before `AppServices` and pass the Matrix port through `with_shared_rooms`. The command-line and stdio MCP modes in `main.rs` keep the default.
-- [ ] Tests: a root is recorded without a reply; a badge notice is not recorded; a limited timeline marks only its own room.
-- [ ] Commit `feat: index shared objects as they arrive`.
+- [x] In the message handler, before dispatch, record a root found by `root_kind` for `m.text` and `m.notice`. A database error is logged and never stops the message.
+- [x] Mark a gap when a sync response's timeline for a joined room is `limited`, and when an event arrives still encrypted (its key may come later). Forget a room when the bot leaves it.
+- [x] In `app.rs`, create `BotHandles` before `AppServices` and pass the Matrix port through `with_shared_rooms`. The command-line and stdio MCP modes in `main.rs` keep the default.
+- [x] Tests: a root is recorded without a reply; a badge notice is not recorded; a limited timeline marks only its own room.
+- [x] Commit `feat: index shared objects as they arrive`.
 
 ### Task 12: `!shared`
 
 **Files:** new `interface/chat/shared.rs`; `interface/channels/matrix/modules.rs` (before TTS and the AI; the count test becomes 21); `README.md` command list.
 
-- [ ] `!shared` and `!shared show <name>`, at most 500 characters. Audience: `Audience::of(&ctx.room_key(), ctx.is_direct)`.
-- [ ] Every notice from the service is printed: incomplete, older ones may be missing, more not shown, cannot be verified. For an unsupported currency, entries show without amounts.
-- [ ] Tests: HTML in a title is escaped; a partial ledger says why there are no balances; `!shared` never builds an LLM request.
-- [ ] Commit `feat: show shared lists and ledgers in chat`.
+- [x] `!shared` and `!shared show <name>`, at most 500 characters. Audience: `Audience::of(&ctx.room_key(), ctx.is_direct)`.
+- [x] Every notice from the service is printed: incomplete, older ones may be missing, more not shown, cannot be verified. For an unsupported currency, entries show without amounts.
+- [x] Tests: HTML in a title is escaped; a partial ledger says why there are no balances; `!shared` never builds an LLM request.
+- [x] Commit `feat: show shared lists and ledgers in chat`.
 
 ### Task 13: AI read tools
 
@@ -305,13 +305,25 @@ pub enum LedgerReading { Complete(LedgerState), Partial { title: String, currenc
 
 "Only when asked" is enforced in code where it can be: no background run, briefing text or system prompt ever feeds shared content to the model. Within a chat turn the model chooses its tools, so there the rule is an instruction, and every read is logged by tool name and room id for checking.
 
-- [ ] `executor::execute` gains an `&Audience`. MCP passes `Private`; the agent engine passes `Nobody`; a chat turn passes the narrower of its own room and the stored conversation's room.
-- [ ] `LlmTurnContext` gains `is_direct` (default `false`) with a builder. Chat, voice and OCR set it from the message. For web turns, a room counts as direct only if it is one of the account's own destinations (`RoomService::non_matrix_destinations`).
-- [ ] `list_shared_objects` and `get_shared_object(name)`. The descriptions say: use only when the person asks about a list or expenses shared with others; never look on your own initiative; "my todo" and "remind me" are personal; ask if unclear. One matching line goes in the system prompt.
-- [ ] Both join `OUTSIDE_CONTENT_TOOLS`. `turn.rs` stores `{"shared_content":"not stored"}` instead of their result.
-- [ ] `sandbox::CHAT_ONLY_TOOLS`: removed from the definitions an agent run sees, and refused by `is_tool_allowed` even with no whitelist.
-- [ ] Tests: a user goal can neither see nor call them; a web turn on a group's thread sees only that group; a turn with no flag set sees nothing outside Matrix; the stored history holds no list text; a sensitive tool after a read needs confirmation; the tool count goes from 61 to 63.
-- [ ] Commit `feat: let the assistant read shared lists when asked`. Run the gate. Update `HANDOFF.md`.
+- [x] `executor::execute` gains an `&Audience`. MCP passes `Private`; the agent engine passes `Nobody`; a chat turn passes the narrower of its own room and the stored conversation's room.
+- [x] `LlmTurnContext` gains `is_direct` (default `false`) with a builder. Chat, voice and OCR set it from the message. For web turns, a room counts as direct only if it is one of the account's own destinations (`RoomService::non_matrix_destinations`).
+- [x] `list_shared_objects` and `get_shared_object(name)`. The descriptions say: use only when the person asks about a list or expenses shared with others; never look on your own initiative; "my todo" and "remind me" are personal; ask if unclear. One matching line goes in the system prompt.
+- [x] Both join `OUTSIDE_CONTENT_TOOLS`. `turn.rs` stores `{"shared_content":"not stored"}` instead of their result.
+- [x] `sandbox::CHAT_ONLY_TOOLS`: removed from the definitions an agent run sees, and refused by `is_tool_allowed` even with no whitelist.
+- [x] Tests: a user goal can neither see nor call them; a web turn on a group's thread sees only that group; a turn with no flag set sees nothing outside Matrix; the stored history holds no list text; a sensitive tool after a read needs confirmation; the tool count goes from 61 to 63.
+- [x] Commit `feat: let the assistant read shared lists when asked`. Update `HANDOFF.md`.
+- [ ] Run the gate (started, not finished; see `HANDOFF.md`).
+
+**Built differently (Tasks 9 to 13)**
+
+- The port returns a decoded `ObjectReading`, not raw events: the application layer may not parse Halo's JSON.
+- `shared_room` returns the members with the room, so there is no separate `members()` call.
+- `scan` takes the time it may use. All rooms of one answer share 12 s of the 20 s, so reading the known objects always gets its turn.
+- `domain/shared_objects/currency.rs` and its fixture came forward from Task 14, because showing an amount needs them.
+- The index is told about gaps and left rooms from the sync response, not from an event handler: it holds every room of a sync at once.
+- `!shared` stops at about 12 kB of HTML and says how much is left out: a full list or ledger does not fit in one Matrix event.
+- A web turn's audience is the thread's room alone. The web app names the private chat as the room even for a group's thread, so "the narrower of both" would have shown nothing there.
+- `ocr::process_image` takes `is_direct` but has no caller today: a photo goes through the receipt importer.
 
 ---
 
@@ -319,10 +331,10 @@ pub enum LedgerReading { Complete(LedgerState), Partial { title: String, currenc
 
 ### Task 14: Amounts and people
 
-**Files:** new `domain/shared_objects/currency.rs`, `application/shared_objects/people.rs`; new `contracts/halo/currency_decimals.json`.
+**Files:** `application/shared_objects/people.rs` (exists, for names); an amount parser next to it. `domain/shared_objects/currency.rs` and `contracts/halo/currency_decimals.json` exist since Task 9.
 
-- [ ] Fixture: currency code to Apple's decimals, measured on macOS with `NumberFormatter` over `Locale.Currency.isoCurrencies`; the script goes in `contracts/halo/README.md`.
-- [ ] `decimals(code) -> Option<u32>`: `None` for `ADP AFN ALL BYR CLF COP ESP HUF IDR IQD IRR ITL KPW LAK LBP LUF MGA MGF MMK MRO PKR RSD SLL SOS STD SYP TMM TRL UYW YER ZMK ZWD`, else `exponent_for`. A test walks the fixture: agree or be refused.
+- [x] (Task 9) Fixture: currency code to Apple's decimals, measured on macOS with `NumberFormatter` over `Locale.Currency.isoCurrencies`; the script goes in `contracts/halo/README.md`.
+- [x] (Task 9) `decimals(code) -> Option<u32>`: `None` for `ADP AFN ALL BYR CLF COP ESP HUF IDR IQD IRR ITL KPW LAK LBP LUF MGA MGF MMK MRO PKR RSD SLL SOS STD SYP TMM TRL UYW YER ZMK ZWD`, else `exponent_for`. A test walks the fixture: agree or be refused.
 - [ ] `parse_ledger_amount(text, currency)`: a currency code or symbol that does not fit the ledger is refused **before** `parse_amount`, which would strip it. `$` fits only currencies written with it. A comma that is not a thousands separator (`20,50`) is refused too: `parse_amount` drops commas and would read 2,050.
 - [ ] People are matched by id, then display name, then the part before `:`, among joined members. Two matches are an error. "Me" is the sender's id if joined, else the account's only linked id in the room, else a question.
 - [ ] Tests: `$20` for EUR and `20,50` are refused; `20 EUR`, `€20` and `1,234.50` work; `1.234` for JPY is refused; two members with the same name, an account with two linked ids in the room.
