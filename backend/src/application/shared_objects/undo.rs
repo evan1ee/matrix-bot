@@ -58,6 +58,12 @@ impl SharedObjectService {
             return Err(unreadable());
         }
         let Some((write, change)) = taking_back(&last, &object) else {
+            let removed = matches!(&object,
+                SharedObject::List(list) if list.was_removed(&last.entry_id));
+            // Else its own addition may be among the changes it cannot read.
+            if !certain && !removed {
+                return Err(unreadable());
+            }
             return self.already_gone(by, &last).await;
         };
 

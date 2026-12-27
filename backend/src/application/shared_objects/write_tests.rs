@@ -574,6 +574,22 @@ async fn an_undo_that_cannot_happen_says_why() {
 }
 
 #[tokio::test]
+async fn an_addition_that_cannot_be_read_is_not_taken_for_a_removed_one() {
+    let f = fixture().await;
+    let before = f.rooms.object(&f.list);
+    receipt(f.add("Eggs").await);
+    let after = f.rooms.object(&f.list);
+
+    f.rooms.change(&f.list, readable(before, false));
+    assert!(refusal(f.service.undo(&f.ann()).await).contains("can't read all"));
+
+    // It is still the last addition once it can be read.
+    f.rooms.change(&f.list, readable(after, true));
+    let undone = f.service.undo(&f.ann()).await.unwrap();
+    assert!(matches!(undone.change, Change::ItemRemoved { text } if text == "Eggs"));
+}
+
+#[tokio::test]
 async fn the_log_follows_a_merge_and_holds_no_content() {
     let f = fixture().await;
     receipt(f.add("Eggs").await);
