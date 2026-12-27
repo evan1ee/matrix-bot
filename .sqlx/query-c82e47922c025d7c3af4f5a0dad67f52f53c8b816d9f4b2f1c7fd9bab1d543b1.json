@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO shared_objects (room_id, root_event_id, kind, created_ts) VALUES ('!a:x', '$1', 'poll', 1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c82e47922c025d7c3af4f5a0dad67f52f53c8b816d9f4b2f1c7fd9bab1d543b1"
+}

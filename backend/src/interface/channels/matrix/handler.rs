@@ -72,6 +72,14 @@ pub fn register_handlers(
                     return;
                 }
 
+                // Before anything answers: a question about lists may follow at once.
+                crate::interface::channels::matrix::halo::index::record(
+                    &services.shared_objects,
+                    room.room_id().as_str(),
+                    raw.get(),
+                )
+                .await;
+
                 let is_direct = match room.members(RoomMemberships::JOIN).await {
                     Ok(members) if members.len() == 2 => {
                         members.iter().any(|m| m.user_id() == own_id)
@@ -100,9 +108,7 @@ pub fn register_handlers(
                     // A Halo object's text is the fallback for other clients, not
                     // something said to the bot: never a command or an AI prompt.
                     MessageType::Text(_)
-                        if !crate::interface::channels::matrix::inbound::is_halo_object(
-                            raw.get(),
-                        ) =>
+                        if !crate::interface::channels::matrix::halo::is_halo_object(raw.get()) =>
                     {
                         crate::interface::channels::matrix::inbound::handle_text(
                             &ev, &room, &own_id, is_direct, &inbound, &db, &services,

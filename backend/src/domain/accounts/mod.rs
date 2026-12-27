@@ -192,6 +192,7 @@ pub const OWNED_TABLES: &[&str] = &[
     "knowledge_embeddings",
     "knowledge_note_links",
     "briefing_audio",
+    "shared_object_writes",
 ];
 
 /// Tables carrying `owner_id` that a merge moves through a dedicated routine.

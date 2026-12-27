@@ -26,6 +26,7 @@ use crate::interface::channels::discord::adapter::DiscordAdapter;
 use crate::interface::channels::email::EmailAdapter;
 use crate::interface::channels::inbound::Inbound;
 use crate::interface::channels::matrix::adapter::MatrixAdapter;
+use crate::interface::channels::matrix::halo::MatrixSharedRooms;
 use crate::interface::channels::matrix::handles::BotHandles;
 use crate::interface::channels::matrix::modules::build_modules;
 use crate::interface::channels::registry::{check_unique, ChannelRegistry};
@@ -212,6 +213,12 @@ pub async fn run(config: Config, shutdown: CancellationToken) -> anyhow::Result<
             crate::application::config::AppConfigService::new(db.pool.clone())
         });
 
+    // Built once and cloned into every reconnect generation, so `SyncHealth`
+    // survives a Matrix reconnect.
+    let mut handles = BotHandles::default();
+    if !config.matrix_enabled() {
+        handles.sync_health.mark_disabled();
+    }
     let services = AppServices::new(&db.pool)
         .with_app_config(app_config)
         .with_secret_protector(secret_protector)
@@ -219,13 +226,8 @@ pub async fn run(config: Config, shutdown: CancellationToken) -> anyhow::Result<
         .with_storage(storage)
         .with_embedder(config.embedding_provider())
         .with_embedding_model(&config.embedding_model)
-        .with_configured_channels(config.configured_channels());
-    // Built once and cloned into every reconnect generation, so `SyncHealth`
-    // survives a Matrix reconnect.
-    let mut handles = BotHandles::default();
-    if !config.matrix_enabled() {
-        handles.sync_health.mark_disabled();
-    }
+        .with_configured_channels(config.configured_channels())
+        .with_shared_rooms(Arc::new(MatrixSharedRooms::new(handles.matrix.clone())));
     let modules = build_modules(&config).await;
     let matrix = config.matrix_enabled().then(|| {
         Arc::new(MatrixAdapter::new(

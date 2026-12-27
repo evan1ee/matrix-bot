@@ -44,10 +44,9 @@ pub fn parse_reminder_args(input: &str) -> Option<(Duration, String)> {
     let time_str = parts.next()?;
     let reminder_msg = parts.next().unwrap_or("Reminder!").trim();
 
-    let (num_str, unit) = time_str.find(|c: char| c.is_alphabetic()).map_or_else(
-        || (time_str, "s"),
-        |idx| (&time_str[..idx], &time_str[idx..]),
-    );
+    let (num_str, unit) = time_str
+        .find(|c: char| c.is_alphabetic())
+        .map_or((time_str, "s"), |idx| (&time_str[..idx], &time_str[idx..]));
 
     let num: u64 = num_str.parse().ok()?;
     let secs = match unit.to_lowercase().as_str() {

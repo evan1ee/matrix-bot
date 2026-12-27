@@ -1,6 +1,6 @@
 use super::{
     bills, bookmarks, budgets, finance, habits, knowledge, life, portfolio, reminder, settings,
-    todo, todo_steps, webhooks,
+    shared, todo, todo_steps, webhooks,
 };
 use crate::infrastructure::inference::llm::ToolDefinition;
 
@@ -20,6 +20,7 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
         knowledge::tool_definitions(),
         webhooks::tool_definitions(),
         settings::tool_definitions(),
+        shared::tool_definitions(),
     ]
     .concat()
 }

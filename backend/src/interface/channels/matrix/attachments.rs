@@ -191,6 +191,7 @@ impl<'a> Attachment<'a> {
         services: &crate::application::AppServices,
         ai: &AiEnvConfig,
         room: &Room,
+        is_direct: bool,
         owner_id: &AccountId,
         media_bytes: &[u8],
         reporter: &StageReporter,
@@ -261,6 +262,7 @@ impl<'a> Attachment<'a> {
                     services,
                     ai,
                     conversation,
+                    is_direct,
                     owner_id,
                     media_bytes,
                     content
@@ -276,7 +278,7 @@ impl<'a> Attachment<'a> {
             }
         };
         // The turn knows no channel; the tool targets are recorded against the
-        // stage event, which is what a reaction on the reply resolves through.
+        // person's message and linked to the reply once it is sent.
         crate::interface::channels::matrix::reaction_targets::record_ai_tool_targets(
             &db.pool,
             reporter.message_ref().as_deref(),
@@ -320,7 +322,7 @@ pub async fn handle_attachment(
 
     let mut typing_guard = TypingGuard::start(room.clone());
     let (plain_stage, html_stage) = attachment.stage_labels();
-    let stage_indicator = StageIndicator::start(room, plain_stage, html_stage).await;
+    let stage_indicator = StageIndicator::start(room, &ev.event_id, plain_stage, html_stage);
 
     let resolved = match PlatformIdentity::matrix(ev.sender.as_str()) {
         Ok(identity) => identities::resolve_or_provision(&db.pool, &identity)
@@ -368,6 +370,7 @@ pub async fn handle_attachment(
         services,
         ai_config,
         room,
+        is_direct,
         &owner_id,
         &media_bytes,
         &reporter,
@@ -386,14 +389,14 @@ pub async fn handle_attachment(
     };
 
     let plain_text = crate::interface::channels::render::plain::html_to_plain(&reply_html);
-    let sent_eid = stage_indicator
+    let finished = stage_indicator
         .finish_with_reply(&plain_text, &reply_html)
         .await;
     crate::interface::channels::matrix::reaction_targets::link_turn_targets(
         &db.pool,
-        stage_indicator.event_id().map(|e| e.as_str()),
-        sent_eid.as_deref().map(|e| e.as_str()),
         ev.event_id.as_str(),
+        finished.sent.as_deref().map(|e| e.as_str()),
+        finished.placeholder.as_deref().map(|e| e.as_str()),
     )
     .await;
 }

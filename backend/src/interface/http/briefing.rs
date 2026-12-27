@@ -8,6 +8,7 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::application::shared_objects::Audience;
 use crate::domain::storage::StorageKey;
 use crate::interface::http::auth::{ApiState, AuthUser};
 use crate::interface::http::error::ApiError;
@@ -16,7 +17,7 @@ use crate::interface::http::error::ApiError;
     reason = "named only inside #[utoipa::path] attributes, where it fixes the OpenAPI schema name; a path-qualified body would rename it"
 )]
 use crate::interface::http::error::ApiErrorResponse;
-use crate::interface::jobs::briefing::BriefingSendHandler;
+use crate::interface::jobs::briefing::{readers_of, BriefingSendHandler};
 use crate::interface::jobs::deliverable;
 
 /// Market performance snapshot for a single holding across 1D, 1W, and 1M timeframes.
@@ -109,25 +110,32 @@ pub async fn trigger_briefing(
         .get_or_default(&user.account_id)
         .await;
 
+    // Resolved once: the briefing must go to the room it was written for.
+    let room = state.services.rooms.default_room(&user.account_id).await;
+    let target = room
+        .as_deref()
+        .and_then(deliverable)
+        .filter(|(_, ch)| state.services.rooms.is_channel_configured(*ch));
+    // The signed-in user reads it here, and whoever is in that room there.
+    let audience = match (&room, &target) {
+        (Some(room), Some(_)) => {
+            let readers = readers_of(&state.services, &user.account_id, room).await;
+            Audience::Private.narrowest(readers)
+        }
+        _ => Audience::Private,
+    };
+
     let payload = state
         .services
         .briefing
-        .generate_briefing(&user.account_id, &settings)
+        .generate_briefing(&user.account_id, &settings, &audience)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
 
     // Delegate external channel delivery to BriefingSendHandler so scheduled
     // and on-demand briefings share one delivery path, and surface send
     // failures rather than returning 200 when nothing was delivered.
-    if state
-        .services
-        .rooms
-        .default_room(&user.account_id)
-        .await
-        .as_deref()
-        .and_then(deliverable)
-        .is_some_and(|(_, ch)| state.services.rooms.is_channel_configured(ch))
-    {
+    if let Some(target) = target {
         let registry = state
             .outbound
             .as_ref()
@@ -137,7 +145,7 @@ pub async fn trigger_briefing(
             })?;
         let handler = BriefingSendHandler::new(state.services.clone(), registry);
         handler
-            .deliver_on_demand(&user.account_id, &payload)
+            .deliver_on_demand(&user.account_id, target, &payload)
             .await
             .map_err(|err| {
                 ApiError::service_unavailable(format!("Briefing delivery failed: {err}"))
@@ -281,6 +289,44 @@ mod tests {
         let res = trigger_briefing(State(state), user).await.unwrap();
         assert!(res.html_content.contains("早安简报"));
         assert_eq!(up.sent().len(), 1);
+    }
+
+    /// The answer and the delivered message are one text, so a group as the
+    /// default room keeps shared items out of both.
+    #[tokio::test]
+    async fn shared_items_are_left_out_when_a_group_reads_the_briefing_too() {
+        use crate::application::shared_objects::test_support::{
+            assigned_list, readable, services_with, FakeRooms,
+        };
+        use crate::domain::rooms::JoinedRoom;
+        use crate::domain::shared_objects::ObjectKind;
+        for (room, shown) in [
+            (None, true),
+            (Some("!dm:x"), true),
+            (Some("!flat:x"), false),
+        ] {
+            let mut state = state().await;
+            let rooms = Arc::new(FakeRooms::default());
+            rooms.room("!dm:x", &["@ann:x"]);
+            rooms.room("!flat:x", &["@ann:x", "@bob:x"]);
+            let list = assigned_list("Flat", &[("Bins", "@ann:x", Some("2026-01-01"))]);
+            rooms.share("!flat:x", ObjectKind::List, readable(list, true));
+            let (services, _) = services_with(&state.db.pool, &rooms, &["ann"]).await;
+            state.services = services;
+            let user = AuthUser::named_seed("@ann:x", "ann");
+            if let Some(room) = room {
+                let cached = JoinedRoom::new(room, Some("Bot"), true);
+                let remembered = state.services.rooms.remember(&user.account_id, &cached);
+                remembered.await.unwrap();
+            }
+            let matrix = Arc::new(FakeAdapter::connected(Channel::Matrix));
+            let registry = Arc::new(ChannelRegistry::new(vec![matrix.clone()]).unwrap());
+            state.outbound = Some(Arc::downgrade(&registry));
+
+            let res = trigger_briefing(State(state), user).await.unwrap();
+            assert_eq!(res.html_content.contains("Bins"), shown, "{room:?}");
+            assert_eq!(matrix.sent().len(), usize::from(room.is_some()));
+        }
     }
 
     #[tokio::test]

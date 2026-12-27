@@ -28,6 +28,8 @@ pub mod reminder_sources;
 pub mod reminders;
 pub mod rooms;
 pub mod settings;
+pub mod shared_object_writes;
+pub mod shared_objects;
 pub mod todo_steps;
 pub mod todos;
 pub mod webhooks;

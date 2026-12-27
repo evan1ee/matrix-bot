@@ -17,7 +17,8 @@ pub trait ProgressSink: Send + Sync {
     /// Marks the end of one streamed reply. A sink may send or discard what it
     /// buffered; either way the next stream starts from empty text.
     async fn flush(&self);
-    /// Adapter message id of the progress message, if any (Matrix: the stage event id).
+    /// Adapter message id that whatever this turn creates is recorded against, if
+    /// any (Matrix: the person's own message).
     fn message_ref(&self) -> Option<String> {
         None
     }

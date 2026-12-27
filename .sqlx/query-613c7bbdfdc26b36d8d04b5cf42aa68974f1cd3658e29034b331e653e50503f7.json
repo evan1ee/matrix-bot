@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO shared_object_writes (owner_id, room_id, root_event_id, op_id, op, entry_id, fingerprint, status) VALUES ($1, '!r:x', '$1', 'op', 'item.add', 'a', 'f', 'sent')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "613c7bbdfdc26b36d8d04b5cf42aa68974f1cd3658e29034b331e653e50503f7"
+}

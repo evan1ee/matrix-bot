@@ -80,8 +80,8 @@ pub async fn record_ai_tool_target(
     }
 }
 
-/// Records the targets of every tool a turn ran, against the turn's progress
-/// message (Matrix: the stage event), in execution order.
+/// Records the targets of every tool a turn ran, against the message the turn's
+/// progress names (Matrix: the person's own), in execution order.
 pub async fn record_ai_tool_targets(
     pool: &DbPool,
     event_id: Option<&str>,
@@ -94,22 +94,32 @@ pub async fn record_ai_tool_targets(
     }
 }
 
-/// Links related events across a command turn (stage placeholder, final bot reply, user prompt event)
-/// to ensure reactions on any of these messages resolve to the underlying entity.
+/// Links the messages of one turn, so a reaction on any of them finds what the
+/// turn created: the person's message, the bot's reply and, if there was one,
+/// the placeholder the reply replaced.
+///
+/// An AI turn records its targets against the person's message (a quick answer
+/// has no placeholder); a command's target is recorded against the reply.
 pub async fn link_turn_targets(
     pool: &DbPool,
-    stage_target_id: Option<&str>,
-    reply_event_id: Option<&str>,
     user_event_id: &str,
+    reply_event_id: Option<&str>,
+    placeholder_event_id: Option<&str>,
 ) {
-    if let (Some(ph_id), Some(reply_id)) = (stage_target_id, reply_event_id) {
-        if ph_id != reply_id {
-            let _ = copy_targets(pool, ph_id, reply_id).await;
-        }
+    if let Some(reply) = reply_event_id {
+        link_targets(pool, user_event_id, reply).await;
+        link_targets(pool, reply, user_event_id).await;
     }
-    let source_id = reply_event_id.or(stage_target_id);
-    if let Some(src) = source_id {
-        let _ = copy_targets(pool, src, user_event_id).await;
+    if let Some(placeholder) = placeholder_event_id {
+        link_targets(pool, user_event_id, placeholder).await;
+    }
+}
+
+/// Best-effort: the reply is already out, and a lost link only means that a
+/// reaction there is resolved by its text instead.
+async fn link_targets(pool: &DbPool, from: &str, to: &str) {
+    if let Err(err) = copy_targets(pool, from, to).await {
+        tracing::warn!(from, to, error = %err, "Could not link reaction targets");
     }
 }
 
@@ -545,17 +555,55 @@ mod tests {
         assert_eq!(edit_target.title, "Have my hair cut");
         assert_eq!(edit_target.owner_id, owner);
 
-        // Link full turn (placeholder, final bot reply, user prompt event)
-        link_turn_targets(
-            &pool,
-            Some("$placeholder"),
-            Some("$edit_reply"),
-            "$user_prompt",
-        )
-        .await;
+        // A command's target sits on the reply; the person's message gets it too.
+        link_turn_targets(&pool, "$user_prompt", Some("$edit_reply"), None).await;
         let user_target = get_target(&pool, "$user_prompt").await.unwrap().unwrap();
         assert_eq!(user_target.entity_type, "reminder");
         assert_eq!(user_target.entity_id, 12);
         assert_eq!(user_target.owner_id, owner);
+    }
+
+    /// The AI tools of a turn are recorded before anything is sent, so the only
+    /// message they can name is the person's.
+    #[tokio::test]
+    async fn what_an_ai_turn_created_is_found_from_every_message_of_the_turn() {
+        let pool = setup_pool().await;
+        let owner = AccountId::from_seed("bob");
+        ensure_account(&pool, &owner).await;
+        for (question, reply, placeholder) in [
+            ("$q_quick", "$a_quick", None),
+            ("$q_slow", "$a_slow", Some("$p_slow")),
+        ] {
+            record_ai_tool_targets(
+                &pool,
+                Some(question),
+                "!room:x",
+                &owner,
+                &[(
+                    "add_todo".to_string(),
+                    r#"{"id":42,"title":"Buy groceries"}"#.to_string(),
+                )],
+            )
+            .await;
+
+            link_turn_targets(&pool, question, Some(reply), placeholder).await;
+
+            for event in [Some(question), Some(reply), placeholder]
+                .into_iter()
+                .flatten()
+            {
+                let target = get_target(&pool, event).await.unwrap();
+                assert_eq!(target.map(|t| t.entity_id), Some(42), "{event}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_turn_that_created_nothing_links_nothing() {
+        let pool = setup_pool().await;
+        link_turn_targets(&pool, "$q", Some("$a"), Some("$p")).await;
+        for event in ["$q", "$a", "$p"] {
+            assert!(get_target(&pool, event).await.unwrap().is_none());
+        }
     }
 }

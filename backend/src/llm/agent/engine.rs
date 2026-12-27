@@ -1,5 +1,6 @@
 //! Step evaluation for autonomous agent runs: native tool calling, sandboxing and approval interception.
 
+use crate::application::shared_objects::Audience;
 use crate::application::AppServices;
 use crate::db::DbPool;
 use crate::domain::accounts::AccountId;
@@ -294,6 +295,8 @@ impl ReActEngine {
             pool,
             ctx.account_id,
             ctx.room_id,
+            // Nobody asked for this step, so it may show nothing of others.
+            &Audience::Nobody,
             &tool_name,
             &args_json,
         )
@@ -424,6 +427,17 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(todos.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_run_neither_sees_nor_calls_the_shared_list_tools() {
+        for tool in sandbox::CHAT_ONLY_TOOLS {
+            let call = tool_reply(tool, serde_json::json!({"name": "Groceries"}));
+            let (outcome, _, _, seen) = evaluate_against("agent-shared", vec![call]).await;
+            assert!(matches!(outcome, StepOutcome::Failed { .. }), "{outcome:?}");
+            let requests = seen.lock().unwrap();
+            assert!(!requests[0]["tools"].to_string().contains(tool));
+        }
     }
 
     #[tokio::test]

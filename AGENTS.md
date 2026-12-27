@@ -94,7 +94,7 @@ db/                          pool, migration runner, test pools and the schema c
 
 | Layer | Owns | May not import |
 |---|---|---|
-| `domain` | rules and invariants | anything but `std`, `chrono`, `uuid`, `serde`, `thiserror`; no Axum, matrix-sdk, sqlx, reqwest, utoipa, React, MCP |
+| `domain` | rules and invariants | anything but `std`, `chrono`, `uuid`, `serde`, `thiserror`, `unicode-segmentation`; no Axum, matrix-sdk, sqlx, reqwest, utoipa, React, MCP |
 | `application` | use cases, transactions | axum, matrix-sdk, reqwest, utoipa, `interface` |
 | `interface`, `llm` | protocol translation, AI orchestration | SQL of any kind outside `#[cfg(test)]` (the architecture test enforces this for `interface/` and `application/`; keep `llm/` to it too) |
 | `jobs` | worker runtime, scheduler | axum, matrix-sdk, reqwest, utoipa, `interface`; SQL of any kind, tests included (the architecture test enforces it) |

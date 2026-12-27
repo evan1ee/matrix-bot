@@ -95,7 +95,8 @@ pub async fn chat(
         owner_id,
         &room_id,
         None,
-    );
+    )
+    .on_web();
 
     let turn_result = tokio::time::timeout(
         TURN_TIME_LIMIT,

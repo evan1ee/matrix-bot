@@ -23,6 +23,7 @@ pub mod portfolio;
 pub mod recurring_bills;
 pub mod reminders;
 pub mod settings;
+pub mod shared;
 pub mod todos;
 pub mod tts;
 pub mod voice;

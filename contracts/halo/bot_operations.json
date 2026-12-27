@@ -1,0 +1,400 @@
+[
+  {
+    "name": "the bot adds, ticks and removes items",
+    "events": [
+      {
+        "eventID": "$list",
+        "type": "m.room.message",
+        "sender": "@ann:x.org",
+        "timestamp": 1000,
+        "content": {
+          "msgtype": "m.text",
+          "body": "Groceries",
+          "one.mbm.halo.interactive": {
+            "kind": "organize.list",
+            "v": 1,
+            "data": {
+              "title": "Groceries",
+              "mode": "todo",
+              "items": [
+                {
+                  "id": "milk",
+                  "text": "Milk"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op1",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 2000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$list"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "organize.list",
+            "v": 1,
+            "op": "item.add",
+            "op_id": "op1",
+            "data": {
+              "item": {
+                "id": "b1",
+                "text": "Eggs"
+              }
+            },
+            "via": {
+              "requested_by": "@ann:x.org"
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op2",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 3000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$list"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "organize.list",
+            "v": 1,
+            "op": "item.add",
+            "op_id": "op2",
+            "data": {
+              "item": {
+                "id": "b2",
+                "text": "Käse 🧀",
+                "due": "2027-01-02"
+              }
+            },
+            "via": {
+              "requested_by": "@bob:x.org"
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op3",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 4000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$list"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "organize.list",
+            "v": 1,
+            "op": "item.check",
+            "op_id": "op3",
+            "data": {
+              "item": "milk",
+              "checked": true
+            },
+            "via": {
+              "requested_by": "@ann:x.org"
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op4",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 5000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$list"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "organize.list",
+            "v": 1,
+            "op": "item.check",
+            "op_id": "op4",
+            "data": {
+              "item": "milk",
+              "checked": false
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op5",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 6000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$list"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "organize.list",
+            "v": 1,
+            "op": "item.check",
+            "op_id": "op5",
+            "data": {
+              "item": "milk",
+              "checked": true
+            },
+            "via": {
+              "requested_by": "@bob:x.org"
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op6",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 7000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$list"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "organize.list",
+            "v": 1,
+            "op": "item.remove",
+            "op_id": "op6",
+            "data": {
+              "item": "b1"
+            },
+            "via": {
+              "requested_by": "@ann:x.org"
+            }
+          }
+        }
+      }
+    ],
+    "expected": {
+      "$list": {
+        "kind": "list",
+        "title": "Groceries",
+        "mode": "todo",
+        "creator": "@ann:x.org",
+        "closed": false,
+        "items": [
+          {
+            "id": "milk",
+            "text": "Milk",
+            "creator": "@ann:x.org",
+            "checked": true,
+            "checkedBy": "@bot:x.org"
+          },
+          {
+            "id": "b2",
+            "text": "Käse 🧀",
+            "creator": "@bot:x.org",
+            "checked": false,
+            "due": "2027-01-02"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "the bot adds and voids expenses",
+    "events": [
+      {
+        "eventID": "$ledger",
+        "type": "m.room.message",
+        "sender": "@ann:x.org",
+        "timestamp": 1000,
+        "content": {
+          "msgtype": "m.text",
+          "body": "Trip",
+          "one.mbm.halo.interactive": {
+            "kind": "manage.ledger",
+            "v": 1,
+            "data": {
+              "title": "Trip",
+              "currency": "EUR"
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op7",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 8000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$ledger"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "manage.ledger",
+            "v": 1,
+            "op": "expense.add",
+            "op_id": "op7",
+            "data": {
+              "expense": {
+                "id": "e1",
+                "payer": "@ann:x.org",
+                "amount_minor": 1001,
+                "description": "Dinner",
+                "split": {
+                  "type": "equal",
+                  "between": [
+                    "@ann:x.org",
+                    "@bob:x.org"
+                  ]
+                }
+              }
+            },
+            "via": {
+              "requested_by": "@ann:x.org"
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op8",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 9000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$ledger"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "manage.ledger",
+            "v": 1,
+            "op": "expense.add",
+            "op_id": "op8",
+            "data": {
+              "expense": {
+                "id": "e2",
+                "payer": "@ann:x.org",
+                "amount_minor": 999,
+                "description": "Tickets",
+                "split": {
+                  "type": "amounts",
+                  "shares": {
+                    "@ann:x.org": 1,
+                    "@bob:x.org": 998
+                  }
+                }
+              }
+            },
+            "via": {
+              "requested_by": "@bob:x.org"
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op9",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 10000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$ledger"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "manage.ledger",
+            "v": 1,
+            "op": "expense.add",
+            "op_id": "op9",
+            "data": {
+              "expense": {
+                "id": "e3",
+                "payer": "@ann:x.org",
+                "amount_minor": 400,
+                "description": "Coffee",
+                "split": {
+                  "type": "equal",
+                  "between": [
+                    "@ann:x.org",
+                    "@bob:x.org"
+                  ]
+                }
+              }
+            },
+            "via": {
+              "requested_by": "@ann:x.org"
+            }
+          }
+        }
+      },
+      {
+        "eventID": "$op10",
+        "type": "one.mbm.halo.interactive.update",
+        "sender": "@bot:x.org",
+        "timestamp": 11000,
+        "content": {
+          "m.relates_to": {
+            "rel_type": "m.reference",
+            "event_id": "$ledger"
+          },
+          "one.mbm.halo.interactive": {
+            "kind": "manage.ledger",
+            "v": 1,
+            "op": "expense.void",
+            "op_id": "op10",
+            "data": {
+              "expense": "e3"
+            },
+            "via": {
+              "requested_by": "@ann:x.org"
+            }
+          }
+        }
+      }
+    ],
+    "expected": {
+      "$ledger": {
+        "kind": "ledger",
+        "title": "Trip",
+        "currency": "EUR",
+        "creator": "@ann:x.org",
+        "entries": [
+          {
+            "id": "e:e1",
+            "text": "Dinner",
+            "amount": 1001,
+            "addedBy": "@bot:x.org",
+            "voided": false
+          },
+          {
+            "id": "e:e2",
+            "text": "Tickets",
+            "amount": 999,
+            "addedBy": "@bot:x.org",
+            "voided": false
+          },
+          {
+            "id": "e:e3",
+            "text": "Coffee",
+            "amount": 400,
+            "addedBy": "@bot:x.org",
+            "voided": true
+          }
+        ],
+        "balances": {
+          "@ann:x.org": 1498,
+          "@bob:x.org": -1498
+        },
+        "transfers": [
+          "@bob:x.org > @ann:x.org 1498"
+        ]
+      }
+    }
+  }
+]

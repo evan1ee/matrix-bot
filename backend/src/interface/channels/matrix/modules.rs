@@ -16,6 +16,7 @@ use crate::interface::chat::portfolio::PortfolioModule;
 use crate::interface::chat::recurring_bills::RecurringBillsModule;
 use crate::interface::chat::reminders::ReminderModule;
 use crate::interface::chat::settings::SettingsModule;
+use crate::interface::chat::shared::SharedModule;
 use crate::interface::chat::todos::TodoModule;
 use crate::interface::chat::webhooks::WebhookModule;
 use crate::interface::chat::ModuleRegistry;
@@ -43,6 +44,7 @@ pub async fn build_modules(config: &Config) -> Arc<ModuleRegistry> {
     registry.register(WebhookModule::new());
     registry.register(crate::interface::chat::mcp::McpModule::new());
     registry.register(crate::interface::chat::agent::AgentModule::new());
+    registry.register(SharedModule::new());
     // Must precede LlmModule: `LlmModule::handle_command` claims any
     // non-empty text sent as (or mentioning it in) a direct message, not
     // just `!ai` — see `interface/chat/llm.rs`.
@@ -77,10 +79,14 @@ mod tests {
         assert_eq!(names.first().map(String::as_str), Some("Core"));
         assert_eq!(names.last().map(String::as_str), Some("Account"));
         let position = |name: &str| names.iter().position(|n| n == name);
+        assert!(
+            position("Shared Lists") < position("AI Assistant"),
+            "{names:?}"
+        );
         let tts = position("Text-to-Speech");
         let ai = position("AI Assistant");
         assert!(tts.is_some() && ai.is_some(), "{names:?}");
         assert!(tts < ai, "TTS must precede the AI catch-all: {names:?}");
-        assert_eq!(names.len(), 20, "{names:?}");
+        assert_eq!(names.len(), 21, "{names:?}");
     }
 }

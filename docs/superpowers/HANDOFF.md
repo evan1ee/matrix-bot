@@ -28,9 +28,42 @@ The gates in [`AGENTS.md`](../../AGENTS.md) §8 were green when those fixes land
 
 ### Halo client integration
 
-[`reviews/2026-12-23-halo-integration-review.md`](reviews/2026-12-23-halo-integration-review.md): findings 1–4 are fixed on `fix/halo-inbound`. Open: finding 5 (Halo side) and the protocol proposals, which need a design and approval.
+[`reviews/2026-12-23-halo-integration-review.md`](reviews/2026-12-23-halo-integration-review.md): findings 1–4 are fixed and merged; finding 5 is fixed in Halo (`84295097`, with shared test cases in its `docs/conformance/interactive_v1.json`). Halo removed its bot screens on 2026-12-23, so proposals 1–3 and 6 (metadata, snapshots, proposals, command manifest) are shelved.
+
+[`specs/2026-12-26-halo-shared-objects.md`](specs/2026-12-26-halo-shared-objects.md) (Implemented 2026-12-27) is proposal 4: reading and adding to Halo's shared lists and expenses. It is on `feat/halo-shared-rules`, which starts from `fix/halo-messages`; neither is pushed or merged. The rules are in `domain/shared_objects`, and `interface/channels/matrix/halo/conformance.rs` runs Halo's own cases against them on every test run. `application/shared_objects` decides who may see and change what; `interface/channels/matrix/halo/port.rs` reads and writes the rooms. Migrations `0020_shared_objects` and `0021_shared_object_writes` add the index and the write log. People reach it through `!shared`, six AI and MCP tools and the morning briefing. The full check run passed on 2026-12-27.
+
+**Before real use**, because every test ran against the SDK's mock homeserver:
+
+- The owner checks in a real encrypted room that Halo on iOS and web shows an item and an expense the bot added, and that undo removes them.
+- Halo's web app stores and shows every ledger amount with two decimals, so ¥5,000 entered there becomes ¥500,000 on iOS and in the bot. This needs a fix in Halo before yen or won are used (spec §8.3).
+
+`ai_stream::tests::shutdown_cancels_a_running_turn` can fail on an overloaded machine: it gives the database 2 s to store a stopped turn.
 
 - Ruling: a Halo object message is dropped even if it mentions the bot — its text is generated fallback — cost if wrong: an assignment to the bot gets no answer.
+- Ruling: only the two Halo keys that mark generated text (`interactive`, `badge.notify`) hide a message — matching every `one.mbm.halo.` key could silence ordinary messages — cost if wrong: a new kind of Halo notice reaches the AI until its key is added.
+- Ruling: an AI turn posts its placeholder only after 5 seconds — a replaced placeholder makes the answer an edited message, which clients label — cost if wrong: a slow turn shows only the typing notice for 5 seconds.
+- Ruling: what a Matrix turn creates is recorded against the person's own message, then linked to the reply and the placeholder — a quick answer has no placeholder — cost if wrong: none known.
+- Ruling: whole numbers written as `1.0` or `1e2` are accepted — Swift's decoder and JavaScript's `Number.isInteger` both do — cost if wrong: one malformed entry counts here and not in Halo.
+- Ruling: content size (16 KiB) is counted on compact JSON, as in Halo web; iOS counts each `/` as two bytes — cost if wrong: an object within a few bytes of the limit reads differently.
+- Ruling: only version 1 of a list or ledger is read or indexed — nothing can be said about a format that does not exist yet — cost if wrong: a newer list is not found until the reader supports it, and its room is scanned again.
+- Ruling: of two overlapping scans of a room, the one that started last is remembered, whichever ends last — an older scan could otherwise claim to cover a gap it did not see — cost if wrong: one extra scan after an hour.
+- Ruling: who is in a room is asked from the server for every answer; the bot's own memory only rules rooms out — somebody who left must not keep reading — cost if wrong: one request per shared room for each question.
+- Ruling: a chat with somebody invited is not private, even before they join — they can read along as soon as they do — cost if wrong: an answer covers one room instead of all.
+- Ruling: a ledger with an unreadable entry shows no balances, only the entries it has — a wrong sum looks as sure as a right one — cost if wrong: one lost key hides the balances until a new ledger is started.
+- Ruling: `get` finds a list only among the 10 newest — reading more would not fit in 20 seconds — cost if wrong: an older list is reported as not found, with the note that there are more.
+- Ruling: a web answer about shared lists is limited by its thread's room, not by the room its tools deliver to — only the signed-in user reads it, but a group may read the thread later — cost if wrong: none known.
+- Ruling: only the tool result is kept out of the stored conversation; the assistant's reply is stored — a conversation without its answers is of no use — cost if wrong: a list title the assistant repeated stays in the owner's history.
+- Ruling: text that is only zero-width spaces is blank, as in Halo on iOS; the web app disagrees — cost if wrong: such an item shows in Halo web and not here.
+- Ruling: changing a shared list or ledger publishes no `SystemEvent` — the room's own event is the change, every Halo client gets it, and no web page shows these objects — cost if wrong: a webhook or web view for them needs an event type first.
+- Ruling: a list with unreadable changes can be added to, a ledger cannot — a list has no sums to get wrong, and one lost key would otherwise block it for good — cost if wrong: an item is ignored because the list was closed in a change the bot could not read; the answer says it is not certain.
+- Ruling: an unread answer to a sent change is looked up in the room before anything is said — a second entry is worse than a late answer — cost if wrong: up to 10 more seconds after 15 s of trying.
+- Ruling: undo passes over an entry that somebody already removed, after saying so once — it would otherwise block every older addition for a day — cost if wrong: none known.
+- Ruling: the write log's fingerprint is a plain SHA-256 — it only has to match equal requests; somebody with the database can test guesses against it — cost if wrong: a guessed item text is confirmed to them.
+- Ruling: shared-list tools are refused in every agent run, scheduled or `!agent run` — the owner approved AI access only when a person asks — cost if wrong: `!agent run` cannot use lists.
+- Ruling: an AI tool that changes a shared list repeats only the request, and an unclear name is an error without the candidates — other people's words would taint the turn, and a question must not pass for a success — cost if wrong: one more tool call to show the candidates.
+- Ruling: AI tools do not know which of a person's Matrix ids is writing — the turn carries the account only — cost if wrong: somebody with two linked ids in one room is asked who paid.
+- Ruling: `!shared done` offers no undo and `!shared undo` passes over ticks — unticking is one tap in Halo, while an addition by the bot can only be removed by the bot or the list's owner — cost if wrong: a wrong tick is corrected by hand.
+- Ruling: `POST /briefing/trigger` picks its delivery room once, before the text is written — a default room changed in between could otherwise be a group that receives a private briefing — cost if wrong: none.
 - Ruling: `m.mentions` is ignored on replies — it cannot be told apart from the automatic reply mention — cost if wrong: a reply mentioning the bot by display name is missed.
 
 ### Track 1: Production cutover (operator, user-gated)

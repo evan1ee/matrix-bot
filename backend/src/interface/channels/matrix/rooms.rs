@@ -17,7 +17,7 @@ use crate::application::rooms::RoomService;
 use crate::domain::rooms::JoinedRoom;
 
 /// Whether `user_id` is currently joined to `room`.
-async fn is_joined_member(room: &Room, user_id: &UserId) -> bool {
+pub(super) async fn is_joined_member(room: &Room, user_id: &UserId) -> bool {
     matches!(
         room.get_member(user_id).await,
         Ok(Some(member)) if *member.membership() == MembershipState::Join
@@ -28,7 +28,11 @@ async fn is_joined_member(room: &Room, user_id: &UserId) -> bool {
 ///
 /// A direct chat is named after the other member (e.g. "evan") even when the
 /// room has a name of its own, because that is how the user thinks of it.
-async fn room_display_name(room: &Room, bot_id: &UserId, is_direct: bool) -> Option<String> {
+pub(super) async fn room_display_name(
+    room: &Room,
+    bot_id: &UserId,
+    is_direct: bool,
+) -> Option<String> {
     let mut name = if is_direct { None } else { room.name() };
 
     if name.is_none() {

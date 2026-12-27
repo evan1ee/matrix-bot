@@ -174,6 +174,7 @@ async fn run_with_limit(job: &TurnJob) -> Option<Result<AiTurnResult, AiError>> 
         &job.room_id,
         Some(&sink),
     )
+    .on_web()
     .with_cancellation(job.token.clone());
     let turn = run_turn(&ctx, &job.prompt, job.conversation_id.as_deref());
     tokio::pin!(turn);

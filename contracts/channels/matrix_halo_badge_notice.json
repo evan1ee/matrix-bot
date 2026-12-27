@@ -1,0 +1,13 @@
+{
+  "type": "m.room.message",
+  "event_id": "$badge1:example.org",
+  "sender": "@alice:example.org",
+  "origin_server_ts": 1700000000000,
+  "room_id": "!room:example.org",
+  "content": {
+    "msgtype": "m.text",
+    "body": "🏅 Alice gave you a badge: Early bird",
+    "m.mentions": { "user_ids": ["@bob:example.org"] },
+    "one.mbm.halo.badge.notify": { "award": "$award1:example.org" }
+  }
+}

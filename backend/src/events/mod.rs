@@ -118,6 +118,7 @@ impl EventsRuntime {
         tasks.spawn(purge::run(
             self.services.outbox.clone(),
             self.services.link.clone(),
+            self.services.shared_objects.clone(),
             self.config.clone(),
             shutdown.clone(),
         ));

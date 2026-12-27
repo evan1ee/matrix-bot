@@ -1,6 +1,7 @@
 //! Tool sandboxing, whitelist enforcement, and sensitive action interception.
 
 use crate::infrastructure::inference::llm::ToolDefinition;
+use crate::llm::tools::shared::SHARED_TOOLS;
 
 /// Default tools classified as sensitive requiring explicit human confirmation.
 pub const DEFAULT_SENSITIVE_TOOLS: &[&str] = &[
@@ -10,6 +11,9 @@ pub const DEFAULT_SENSITIVE_TOOLS: &[&str] = &[
     "withdraw_portfolio_cash",
     "deposit_portfolio_cash",
     "pay_recurring_bill",
+    // Other people owe or are owed what these say
+    "add_shared_expense",
+    "undo_shared_change",
     // Irreversible deletions
     "delete_finance_entry",
     "delete_todo",
@@ -25,10 +29,18 @@ pub const DEFAULT_SENSITIVE_TOOLS: &[&str] = &[
     "update_my_settings",
 ];
 
+/// Tools only a person in a conversation may use, whatever a whitelist says: a
+/// run works on its own, so nobody has just asked about other people's lists.
+pub const CHAT_ONLY_TOOLS: &[&str] = SHARED_TOOLS;
+
 /// Checks if a tool name is allowed given an optional whitelist.
 ///
-/// If `allowed_tools` is None or contains the wildcard `"*"`, all tools are permitted.
+/// If `allowed_tools` is None or contains the wildcard `"*"`, all tools but
+/// [`CHAT_ONLY_TOOLS`] are permitted.
 pub fn is_tool_allowed(tool_name: &str, allowed_tools: Option<&[String]>) -> bool {
+    if CHAT_ONLY_TOOLS.contains(&tool_name) {
+        return false;
+    }
     match allowed_tools {
         None => true,
         Some(tools) => tools.iter().any(|t| t == "*" || t == tool_name),
@@ -51,15 +63,11 @@ pub fn filter_tool_definitions(
     all_tools: &[ToolDefinition],
     allowed_tools: Option<&[String]>,
 ) -> Vec<ToolDefinition> {
-    match allowed_tools {
-        None => all_tools.to_vec(),
-        Some(allowed) if allowed.iter().any(|t| t == "*") => all_tools.to_vec(),
-        Some(allowed) => all_tools
-            .iter()
-            .filter(|t| allowed.contains(&t.function.name))
-            .cloned()
-            .collect(),
-    }
+    all_tools
+        .iter()
+        .filter(|tool| is_tool_allowed(&tool.function.name, allowed_tools))
+        .cloned()
+        .collect()
 }
 
 #[cfg(test)]
@@ -78,6 +86,25 @@ mod tests {
         assert!(is_tool_allowed("get_my_bookmarks", Some(&allowed)));
         assert!(is_tool_allowed("add_todo", Some(&allowed)));
         assert!(!is_tool_allowed("buy_portfolio_holding", Some(&allowed)));
+    }
+
+    #[test]
+    fn no_whitelist_opens_the_chat_only_tools() {
+        let all = crate::llm::tools::ToolRegistry::get_tool_definitions();
+        let everything = ["*".to_string()];
+        let by_name = CHAT_ONLY_TOOLS
+            .iter()
+            .map(|t| t.to_string())
+            .collect::<Vec<_>>();
+        for allowed in [None, Some(&everything[..]), Some(&by_name[..])] {
+            let seen = filter_tool_definitions(&all, allowed);
+            for tool in CHAT_ONLY_TOOLS {
+                assert!(!is_tool_allowed(tool, allowed), "{tool}");
+                assert!(seen.iter().all(|t| t.function.name != *tool), "{tool}");
+            }
+        }
+        let seen = filter_tool_definitions(&all, None);
+        assert_eq!(seen.len(), all.len() - CHAT_ONLY_TOOLS.len());
     }
 
     #[test]

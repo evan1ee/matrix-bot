@@ -24,7 +24,7 @@ use crate::interface::channels::matrix::reaction_targets::{
     link_turn_targets, parse_entity_from_reply, try_record_from_reply,
 };
 use crate::interface::channels::matrix::reply::send_html;
-use crate::interface::channels::matrix::stage::{StageIndicator, TypingGuard};
+use crate::interface::channels::matrix::stage::{StageIndicator, TypingGuard, PLACEHOLDER_DELAY};
 use crate::interface::channels::matrix::voice_upload::deliver_audio;
 use crate::interface::channels::message::{IncomingMessage, MessageRef, Reply};
 use crate::interface::chat::ParsedCommand;
@@ -78,16 +78,6 @@ pub(crate) fn to_inbound(
         full_body: parsed.full_body.clone(),
     };
     (message, text)
-}
-
-/// The content key of a Halo Interactive Message (a list, ledger, card, …).
-const HALO_INTERACTIVE_KEY: &str = "one.mbm.halo.interactive";
-
-/// Whether this event JSON carries a Halo object. The typed message content
-/// drops unknown fields, so this reads the raw (decrypted) event.
-pub(crate) fn is_halo_object(event_json: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(event_json)
-        .is_ok_and(|event| event["content"].get(HALO_INTERACTIVE_KEY).is_some())
 }
 
 /// Whether `m.mentions` addresses the bot, for a client whose mention text is a
@@ -196,15 +186,21 @@ pub async fn handle_text(
 
     // `!link` shows no typing indicator: it is answered before the sender is
     // resolved and never reaches a module.
-    let typing_guard = if !is_link && (is_direct || parsed.is_mentioned) {
+    // An AI turn always shows one: it posts nothing for its first seconds.
+    let typing_guard = if !is_link && (is_ai || is_direct || parsed.is_mentioned) {
         Some(TypingGuard::start(room.clone()))
     } else {
         None
     };
 
     let stage_indicator = if is_ai {
-        let ind = StageIndicator::start(room, "🧠 Thinking...", "🧠 <i>正在思考...</i>").await;
-        Some(ind)
+        Some(StageIndicator::start_after(
+            room,
+            &ev.event_id,
+            PLACEHOLDER_DELAY,
+            "🧠 Thinking...",
+            "🧠 <i>正在思考...</i>",
+        ))
     } else {
         None
     };
@@ -253,10 +249,10 @@ async fn show_reply(
     let reply = deliver_audio(room, reply).await;
     let reply_html = reply.html_body();
     let (sent_eid, ph_eid) = if let Some(indicator) = stage_indicator {
-        let ev_id = indicator
+        let finished = indicator
             .finish_with_reply(&reply.content.plain, reply_html)
             .await;
-        (ev_id, indicator.event_id().cloned())
+        (finished.sent, finished.placeholder)
     } else {
         (send_html(room, reply_html).await, None)
     };
@@ -304,9 +300,9 @@ async fn show_reply(
 
     link_turn_targets(
         &db.pool,
-        ph_eid.as_deref().map(|e| e.as_str()),
-        sent_eid.as_deref().map(|e| e.as_str()),
         ev.event_id.as_str(),
+        sent_eid.as_deref().map(|e| e.as_str()),
+        ph_eid.as_deref().map(|e| e.as_str()),
     )
     .await;
 }
@@ -398,19 +394,6 @@ mod tests {
     #[test]
     fn a_sender_that_is_no_mxid_is_refused() {
         assert!(matrix_sender("not-an-mxid").is_err());
-    }
-
-    /// A to-do list root as Halo sends it.
-    const HALO_FIXTURE: &str = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../contracts/channels/matrix_halo_list_root.json"
-    ));
-
-    #[test]
-    fn a_halo_object_is_recognised_from_the_raw_event() {
-        assert!(is_halo_object(HALO_FIXTURE));
-        assert!(!is_halo_object(FIXTURE));
-        assert!(!is_halo_object("not json"));
     }
 
     #[test]

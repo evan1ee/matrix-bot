@@ -1,0 +1,114 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, room_id, root_event_id, op_id, op, entry_id, status, created_at FROM shared_object_writes WHERE owner_id = $1 AND fingerprint = $2 AND created_at >= $3 AND status <> 'failed' AND undone_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "shared_object_writes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "room_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shared_object_writes",
+            "name": "room_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "root_event_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shared_object_writes",
+            "name": "root_event_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "op_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shared_object_writes",
+            "name": "op_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "op",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shared_object_writes",
+            "name": "op"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "entry_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shared_object_writes",
+            "name": "entry_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shared_object_writes",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "shared_object_writes",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0ce79b1f7c8f1ed1f3bf9311d6f7e6f67d15bf83b75a6c9972df6a272c46a1b1"
+}

@@ -25,6 +25,7 @@ pub mod reminders;
 pub mod rooms;
 pub mod secrets;
 pub mod settings;
+pub mod shared_objects;
 pub mod todos;
 pub mod webhooks;
 
@@ -55,6 +56,7 @@ use self::reminders::ReminderService;
 use self::rooms::RoomService;
 use self::secrets::SecretService;
 use self::settings::SettingsService;
+use self::shared_objects::{SharedObjectService, SharedRoomPort};
 use self::todos::TodoService;
 use self::webhooks::WebhookService;
 
@@ -124,6 +126,7 @@ pub struct AppServices {
     pub reminders: ReminderService,
     pub rooms: RoomService,
     pub settings: SettingsService,
+    pub shared_objects: SharedObjectService,
     pub storage: Arc<dyn StorageService>,
     pub todos: TodoService,
     pub webhooks: WebhookService,
@@ -143,7 +146,6 @@ impl AppServices {
         let bookmarks = BookmarkService::new(pool.clone());
         let calendar = CalendarService::new(pool.clone());
         let settings = SettingsService::new(pool.clone());
-        let briefing = BriefingService::new(pool.clone(), settings.clone(), accounts.clone());
         let finance = FinanceService::new(pool.clone());
         let footprints = FootprintService::new(pool.clone(), settings.clone());
         let habits = HabitService::new(pool.clone());
@@ -157,6 +159,13 @@ impl AppServices {
         let llm = LlmService::new(pool.clone());
         let mcp = McpService::new(pool.clone());
         let rooms = RoomService::new(pool.clone(), settings.clone(), identity.clone());
+        let shared_objects = SharedObjectService::new(pool.clone(), identity.clone());
+        let briefing = BriefingService::new(
+            pool.clone(),
+            settings.clone(),
+            accounts.clone(),
+            shared_objects.clone(),
+        );
         let reminders = ReminderService::new(pool.clone());
         let todos = TodoService::new(pool.clone(), reminders.clone());
         let recurring_bills =
@@ -204,6 +213,7 @@ impl AppServices {
             reminders,
             rooms,
             settings,
+            shared_objects,
             storage,
             todos,
             webhooks,
@@ -260,6 +270,16 @@ impl AppServices {
         protector: Arc<dyn crate::infrastructure::crypto::SecretProtector>,
     ) -> Self {
         self.secrets = self.secrets.with_protector(protector);
+        self
+    }
+
+    /// Connects shared lists and ledgers to the rooms they live in. Without it
+    /// every question about them is answered with "Matrix is not connected".
+    pub fn with_shared_rooms(mut self, port: Arc<dyn SharedRoomPort>) -> Self {
+        self.shared_objects = self.shared_objects.with_port(port);
+        self.briefing = self
+            .briefing
+            .with_shared_objects(self.shared_objects.clone());
         self
     }
 

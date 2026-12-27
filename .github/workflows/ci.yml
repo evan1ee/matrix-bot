@@ -51,7 +51,13 @@ jobs:
         # No `ports:` mapping. Publishing to the runner's host only helps a job
         # running on that host; containers on one network already reach each
         # other's ports directly.
+        #
+        # Every test has its own schema, and what PostgreSQL tracks about them
+        # outgrows Docker's 64 MB of shared memory: every later test then fails
+        # with "could not resize shared memory segment". 1 GB is what
+        # docker-compose.yml gives production.
         options: >-
+          --shm-size 1g
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
@@ -155,7 +161,10 @@ jobs:
         run: cargo test --package matrix-bot live_postgres -- --ignored --test-threads=1
 
       - name: Verify OpenAPI spec is up-to-date
+        # The checkout belongs to another user than this container's, and git
+        # refuses to read such a repository.
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           cargo run --bin generate-openapi
           git diff --exit-code backend/openapi.json
 

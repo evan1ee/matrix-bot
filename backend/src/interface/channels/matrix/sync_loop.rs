@@ -13,6 +13,7 @@ use tracing::{error, info};
 use crate::interface::channels::inbound::Inbound;
 use crate::interface::channels::matrix::adapter::MatrixAdapter;
 use crate::interface::channels::matrix::client::BotClient;
+use crate::interface::channels::matrix::halo;
 use crate::interface::channels::matrix::handler::register_handlers;
 use crate::interface::channels::matrix::verification::{
     register_verification_handlers, VerificationPolicy,
@@ -94,11 +95,14 @@ async fn sync_generation(
     // needs: it runs the callback after every successful response, which is
     // this loop's only clean signal that "a sync completed" — the point at
     // which the client's local state is caught up with the homeserver.
-    let sync_health = adapter.handles.sync_health.clone();
+    let sync_health = &adapter.handles.sync_health;
+    let shared = &adapter.services.shared_objects;
     client
-        .sync_with_callback(SyncSettings::default(), move |_response| {
-            sync_health.record_sync(Utc::now());
-            async { LoopCtrl::Continue }
+        .sync_with_callback(SyncSettings::default(), |response| async move {
+            let now = Utc::now();
+            sync_health.record_sync(now);
+            halo::index::follow_sync(shared, &response.rooms, now).await;
+            LoopCtrl::Continue
         })
         .await?;
 

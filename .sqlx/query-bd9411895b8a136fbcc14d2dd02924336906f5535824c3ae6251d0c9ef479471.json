@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT scanned_at, complete, gap_at FROM shared_object_rooms WHERE room_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "scanned_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "shared_object_rooms",
+            "name": "scanned_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "complete",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "shared_object_rooms",
+            "name": "complete"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "gap_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "shared_object_rooms",
+            "name": "gap_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "bd9411895b8a136fbcc14d2dd02924336906f5535824c3ae6251d0c9ef479471"
+}

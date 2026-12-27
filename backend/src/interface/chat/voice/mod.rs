@@ -82,6 +82,7 @@ pub async fn process_audio(
     services: &crate::application::AppServices,
     ai: &crate::config::AiEnvConfig,
     conversation: &str,
+    is_direct: bool,
     owner_id: &AccountId,
     audio_bytes: &[u8],
     mime_type: Option<&str>,
@@ -164,7 +165,8 @@ pub async fn process_audio(
 
     // 3. Run AI turn with full domain tool capabilities
     let turn_ctx =
-        crate::llm::LlmTurnContext::new(services, &db.pool, ai, owner_id, conversation, progress);
+        crate::llm::LlmTurnContext::new(services, &db.pool, ai, owner_id, conversation, progress)
+            .in_direct_chat(is_direct);
     match crate::llm::run_turn(&turn_ctx, &ai_prompt, None).await {
         Ok(ai_turn) => MediaReply {
             html: format_voice_turn_response(&ai_turn, &transcription, effective_stt.model()),

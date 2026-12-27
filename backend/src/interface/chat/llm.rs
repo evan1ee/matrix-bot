@@ -191,7 +191,8 @@ pub async fn handle_ai_command_with_stage(
         )));
     }
 
-    let mut turn_ctx = LlmTurnContext::new(services, pool, ai, owner_id, room_id, progress);
+    let mut turn_ctx = LlmTurnContext::new(services, pool, ai, owner_id, room_id, progress)
+        .in_direct_chat(is_direct);
     if let Some(q) = quoted {
         let is_authentic = q
             .event_id

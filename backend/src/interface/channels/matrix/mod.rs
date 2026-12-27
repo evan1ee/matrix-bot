@@ -6,6 +6,7 @@ pub mod adapter;
 pub mod attachments;
 pub mod client;
 pub mod dispatcher;
+pub mod halo;
 pub mod handler;
 pub mod handles;
 pub mod inbound;

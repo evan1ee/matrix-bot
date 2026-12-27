@@ -1,3 +1,4 @@
+use crate::application::shared_objects::Audience;
 use crate::db::DbPool;
 use crate::domain::accounts::AccountId;
 use serde_json::json;
@@ -13,22 +14,27 @@ use super::life;
 use super::portfolio;
 use super::reminder;
 use super::settings;
+use super::shared;
 use super::todo;
 use super::todo_steps;
 use super::webhooks;
 
+/// Runs one tool for `owner_id`. `audience` is who will read the result; only
+/// the tools that show other people's content depend on it.
 pub async fn execute(
     services: &crate::application::AppServices,
     pool: &DbPool,
     owner_id: &AccountId,
     room_id: &str,
+    audience: &Audience,
     name: &str,
     args_json: &str,
 ) -> Result<String, String> {
-    debug!(
-        "Executing AI tool '{}' for owner '{}' with args: {}",
-        name, owner_id, args_json
-    );
+    if shared::SHARED_TOOLS.contains(&name) {
+        debug!("Executing AI tool '{name}' for owner '{owner_id}'");
+    } else {
+        debug!("Executing AI tool '{name}' for owner '{owner_id}' with args: {args_json}");
+    }
     let parsed_args: serde_json::Value = if args_json.trim().is_empty() {
         json!({})
     } else {
@@ -120,6 +126,12 @@ pub async fn execute(
 
     // 11. Try settings tools
     if let Some(res) = settings::execute_tool(services, owner_id, name, &parsed_args).await {
+        return res;
+    }
+
+    // 12. Try shared lists and ledgers
+    if let Some(res) = shared::execute_tool(services, owner_id, audience, name, &parsed_args).await
+    {
         return res;
     }
 

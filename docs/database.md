@@ -189,6 +189,39 @@ Migration `0011_configuration_and_secrets` introduces system-wide dynamic config
   - Indexes: `idx_config_audit_log_created_at (created_at DESC)`, `idx_config_audit_log_target (target_type, target_key)`
 - **Global Scope & Account Merge:** These three tables are instance-wide rather than per-account owned data and are therefore not in `OWNED_TABLES`. When an account is merged (`infrastructure/postgres/merge.rs` and `application/accounts/merge.rs`), `app_settings.updated_by`, `provider_secrets.updated_by`, and `config_audit_log.actor_id` are remapped to the surviving account, and `role = 'admin'` is preserved on the surviving account if either merged account held `admin`.
 
+## Halo shared-object index (`0020_shared_objects.sql`)
+
+Remembers which rooms hold Halo lists and ledgers, because an encrypted room cannot be searched by content on the server. Only `infrastructure/postgres/repositories/shared_objects.rs` touches these tables.
+
+| Table | Meaning |
+|---|---|
+| `shared_objects` | one row per list or ledger root: `room_id`, `root_event_id` (together the key), `kind` (`list`, `ledger`; CHECK), `created_ts` (the root's `origin_server_ts`, in milliseconds). `idx_shared_objects_recent` (`room_id, created_ts DESC`) serves "the newest in these rooms" |
+| `shared_object_rooms` | one row per room: `scanned_at` (when the last scan **started**, so messages missed while it ran still count as missed), `complete` (it reached the start of the room), `gap_at` (when messages were last missed) |
+
+- **An index, never a copy.** The room's events are the source of truth; no title, item, amount or name is stored. Emptying both tables loses nothing: the next question scans again. Emptying only `shared_objects` does, because the rooms still count as scanned.
+- **No owner.** The rows describe rooms, so neither table has an `owner_id` or belongs in `OWNED_TABLES`, and the repository cannot check who asks. The caller passes only rooms the person asking is in now.
+- **When to scan** is `domain::shared_objects::ScanState::needs_scan`: never scanned, `gap_at >= scanned_at`, or an incomplete scan more than an hour old.
+- **Overlapping scans.** `finish_scan` keeps the scan that started last, whichever ends last; `mark_gap` keeps the latest gap.
+
+## Halo write log (`0021_shared_object_writes.sql`)
+
+One row per change the bot sent to a Halo list or ledger for an account: enough to undo it and to notice a repeated request. Only `infrastructure/postgres/repositories/shared_object_writes.rs` touches it.
+
+| Column | Meaning |
+|---|---|
+| `owner_id` | the account it was done for (cascade); in `OWNED_TABLES`, so a merge moves the rows |
+| `room_id`, `root_event_id`, `entry_id` | the object, and the item or expense in it |
+| `op_id` | Halo's id of the change and the Matrix transaction id; unique |
+| `op` | `item.add`, `item.check`, `item.remove`, `expense.add`, `expense.void` |
+| `fingerprint` | SHA-256 over account, object, operation and values; equal for equal requests |
+| `status` | `pending` (being sent, or interrupted), `sent` (with `event_id`), `failed` |
+| `undone_at` | when the entry was taken back, or found to be gone |
+
+- **No content.** The row holds no text, amount or name. The fingerprint is not a secret, though: somebody who can read the table can test a guess such as "Milk" against it.
+- **Logged before it is sent.** The row is committed as `pending` under an advisory lock on (account, object), and no transaction is open while sending. A row still pending after 60 seconds was interrupted; the next change or undo in that room looks its `op_id` up in the room and settles it.
+- **Repeats.** An equal row from the last 2 minutes answers a request, unless it failed, was undone, or its entry was removed since.
+- **Retention.** The hourly purge deletes rows older than 30 days. Undo looks back 24 hours.
+
 ## Migrations
 
 `db/migrate.rs::run_migrations` is the only migration mechanism: `sqlx::migrate!("./migrations")` applies every file in `backend/migrations/` in order, tracked in `_sqlx_migrations`, serialised across concurrent boots by sqlx's own advisory lock. Migrations are forward-only — a committed migration is never edited; a mistake is fixed by a new migration, not a rewritten old one.
@@ -236,10 +269,12 @@ The full cutover procedure for the PostgreSQL foundation branch (pre-boot backup
 Tests need a throwaway PostgreSQL server, never a real one:
 
 ```bash
-docker run -d --name pg18-test -p 55433:5432 -e POSTGRES_PASSWORD=bot pgvector/pgvector:pg18
+docker run -d --name pg18-test --shm-size 1g -p 55433:5432 -e POSTGRES_PASSWORD=bot pgvector/pgvector:pg18
 export TEST_DATABASE_URL=postgres://postgres:bot@127.0.0.1:55433/postgres
 export PG_TEST_URL=$TEST_DATABASE_URL
 ```
+
+Keep `--shm-size`: the full suite needs more than Docker's default of 64 MB (94 MB on 2026-12-27), and without it hundreds of tests fail with `could not resize shared memory segment`.
 
 Use `127.0.0.1`, not `localhost`. On Windows, Docker Desktop publishes the port on IPv4 and IPv6, and under the suite's parallel connection load connections over `localhost` (which can resolve to `::1`) are reset: the suite then fails with a scatter of `PoolTimedOut` and `Failed to connect to PostgreSQL` in a different set of tests each run, and passes in full over `127.0.0.1`.
 
