@@ -1,18 +1,22 @@
-//! Reads Halo's events into shared objects, as its `InteractiveCodec` does.
+//! Reads Halo's events into shared objects, as its `InteractiveCodec` does, and
+//! writes the bot's own changes the same way.
 //!
 //! A value of the wrong type is malformed, never converted and never taken for
 //! a missing one: read as missing, an operation could pass for a new object.
 
-use serde_json::Value;
+use serde_json::{json, Map, Value};
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::OBJECT_KEY;
+use crate::application::shared_objects::OutgoingOperation;
 use crate::domain::shared_objects::{
     reduce_ledger, reduce_list, Expense, LedgerAction, LedgerRoot, ListAction, ListMode, ListRoot,
-    NewItem, ObjectKind, Operation, Person, Settlement, SharedObject, Split,
+    NewItem, ObjectKind, Operation, Person, Settlement, SharedObject, Split, Write,
 };
 
-const UPDATE_EVENT_TYPE: &str = "one.mbm.halo.interactive.update";
+pub const UPDATE_EVENT_TYPE: &str = "one.mbm.halo.interactive.update";
+const LIST: &str = "organize.list";
+const LEDGER: &str = "manage.ledger";
 /// The only version of both formats so far.
 const VERSION: i64 = 1;
 const MAX_CONTENT_BYTES: usize = 16 * 1024;
@@ -114,6 +118,74 @@ pub fn root_kind(event_json: &str) -> Option<ObjectKind> {
     matches!(envelope.part, Part::Root).then_some(envelope.kind)
 }
 
+/// The content of the [`UPDATE_EVENT_TYPE`] event that makes this change, or
+/// `None` when it is larger than Halo reads.
+pub fn encode(operation: &OutgoingOperation) -> Option<Value> {
+    let (kind, data) = match &operation.write {
+        Write::AddItem(item) => (LIST, json!({ "item": item_json(item) })),
+        Write::CheckItem { item, checked } => (LIST, json!({ "item": item, "checked": checked })),
+        Write::RemoveItem { item } => (LIST, json!({ "item": item })),
+        Write::AddExpense(expense) => (LEDGER, json!({ "expense": expense_json(expense) })),
+        Write::VoidExpense { expense } => (LEDGER, json!({ "expense": expense })),
+    };
+    let mut object = json!({
+        "kind": kind,
+        "v": VERSION,
+        "op": operation.write.kind().as_str(),
+        "op_id": operation.op_id,
+        "data": data,
+    });
+    if let Some(person) = &operation.requested_by {
+        // The bot's word, not proof. Halo ignores fields it does not know.
+        object["via"] = json!({ "requested_by": person.as_str() });
+    }
+    let content = json!({
+        "m.relates_to": { "rel_type": "m.reference", "event_id": operation.root_event_id },
+        OBJECT_KEY: object,
+    });
+    is_small_enough(&content).then_some(content)
+}
+
+fn item_json(item: &NewItem) -> Value {
+    let mut json = json!({ "id": item.id(), "text": item.text() });
+    // What is not set is left out, as in Halo.
+    if let Some(person) = item.assignee() {
+        json["assignee"] = person.as_str().into();
+    }
+    if let Some(due) = item.due() {
+        json["due"] = due.into();
+    }
+    json
+}
+
+fn expense_json(expense: &Expense) -> Value {
+    let split = match expense.split() {
+        Split::Equal(people) => {
+            let between: Vec<&str> = people.iter().map(Person::as_str).collect();
+            json!({ "type": "equal", "between": between })
+        }
+        Split::Amounts(shares) => {
+            let shares: Map<String, Value> = shares
+                .iter()
+                .map(|(person, share)| (person.as_str().to_owned(), json!(share)))
+                .collect();
+            json!({ "type": "amounts", "shares": shares })
+        }
+    };
+    json!({
+        "id": expense.id(),
+        "payer": expense.payer().as_str(),
+        "amount_minor": expense.amount_minor(),
+        "description": expense.description(),
+        "split": split,
+    })
+}
+
+/// Halo ignores larger events.
+fn is_small_enough(content: &Value) -> bool {
+    serde_json::to_vec(content).is_ok_and(|json| json.len() <= MAX_CONTENT_BYTES)
+}
+
 /// The part every kind of object shares.
 struct Envelope<'a> {
     kind: ObjectKind,
@@ -134,14 +206,12 @@ impl<'a> Envelope<'a> {
     fn read(event_type: &str, content: &'a Value) -> Option<Self> {
         let object = content.get(OBJECT_KEY)?;
         let kind = match object.get("kind")?.as_str()? {
-            "organize.list" => ObjectKind::List,
-            "manage.ledger" => ObjectKind::Ledger,
+            LIST => ObjectKind::List,
+            LEDGER => ObjectKind::Ledger,
             _ => return None,
         };
         let data = object.get("data").filter(|data| data.is_object())?;
-        if whole_number(object.get("v")?)? != VERSION
-            || serde_json::to_vec(content).ok()?.len() > MAX_CONTENT_BYTES
-        {
+        if whole_number(object.get("v")?)? != VERSION || !is_small_enough(content) {
             return None;
         }
 

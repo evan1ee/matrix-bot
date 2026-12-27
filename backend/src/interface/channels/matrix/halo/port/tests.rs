@@ -446,3 +446,5 @@ async fn an_encrypted_list_counts_while_its_senders_identity_stays() {
     let reading = port.read(ROOM, "$list").await.unwrap();
     assert_eq!(reading, ObjectReading::Unproven);
 }
+
+mod sending;

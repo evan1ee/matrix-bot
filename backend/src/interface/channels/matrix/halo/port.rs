@@ -1,5 +1,5 @@
-//! Reads shared lists and ledgers from their rooms, over the client of the
-//! current sync generation.
+//! Reads shared lists and ledgers from their rooms and sends changes to them,
+//! over the client of the current sync generation.
 
 use std::collections::BTreeSet;
 use std::future::Future;
@@ -9,19 +9,20 @@ use std::time::Duration;
 use anyhow::anyhow;
 use async_trait::async_trait;
 use futures_util::{stream, StreamExt, TryStreamExt};
+use matrix_sdk::config::RequestConfig;
 use matrix_sdk::deserialized_responses::{EncryptionInfo, TimelineEvent};
 use matrix_sdk::room::{IncludeRelations, MessagesOptions, RelationsOptions};
 use matrix_sdk::ruma::api::client::membership::joined_members;
 use matrix_sdk::ruma::api::error::ErrorKind;
 use matrix_sdk::ruma::events::relation::RelationType;
-use matrix_sdk::ruma::{EventId, OwnedEventId, OwnedUserId, RoomId, UInt, UserId};
+use matrix_sdk::ruma::{EventId, OwnedEventId, OwnedUserId, RoomId, TransactionId, UInt, UserId};
 use matrix_sdk::{Client, EncryptionState, Room, RoomMemberships, RoomState};
 use serde_json::Value;
 use tokio::time::{timeout, timeout_at, Instant};
 use tracing::warn;
 
 use super::index::indexed_root;
-use super::{decode, read_object, trust, Decoded, RawEvent};
+use super::{decode, encode, read_object, trust, Decoded, RawEvent, UPDATE_EVENT_TYPE};
 use crate::application::shared_objects::{
     Member, ObjectReading, OutgoingOperation, PortError, RootScan, SharedRoom, SharedRoomPort,
 };
@@ -179,36 +180,103 @@ impl SharedRoomPort for MatrixSharedRooms {
         Ok(match read_object(&root.as_raw(true), &events) {
             Some(object) => ObjectReading::Readable {
                 object,
-                complete: changes.complete,
+                complete: changes.all_pages && changes.unreadable_from.is_empty(),
             },
             None => ObjectReading::Gone,
         })
     }
 
-    // Halo ignores everything until sending is built.
-    async fn writes_as(&self, _: &str) -> Result<Option<Person>, PortError> {
-        Ok(None)
+    async fn writes_as(&self, room_id: &str) -> Result<Option<Person>, PortError> {
+        let Some(room) = self.joined_room(room_id)? else {
+            return Ok(None);
+        };
+        // The same rule the reader has: nothing counts without knowing.
+        let encryption = limited(room.latest_encryption_state())
+            .await
+            .unwrap_or(EncryptionState::Unknown);
+        let counts = match encryption {
+            EncryptionState::NotEncrypted => true,
+            EncryptionState::Unknown => false,
+            _ => {
+                let device = room.client().encryption().get_own_device().await;
+                let device = device.map_err(failed)?;
+                device.is_some_and(|device| device.is_cross_signed_by_owner())
+            }
+        };
+        let bot = Person::parse(room.own_user_id().as_str()).map_err(failed)?;
+        Ok(counts.then_some(bot))
     }
 
-    async fn send(&self, _: &str, _: &OutgoingOperation) -> Result<String, PortError> {
-        Err(PortError::Refused(anyhow!("sending is not built yet")))
+    async fn send(
+        &self,
+        room_id: &str,
+        operation: &OutgoingOperation,
+    ) -> Result<String, PortError> {
+        let refused = |why: &'static str| PortError::Refused(anyhow!(why));
+        let room = self
+            .joined_room(room_id)?
+            .ok_or_else(|| refused("not in this room"))?;
+        let content = encode(operation).ok_or_else(|| refused("larger than Halo reads"))?;
+        let id = <&TransactionId>::from(operation.op_id.as_str());
+        // The caller tries again itself, with a limit for all attempts.
+        let once = RequestConfig::new().disable_retry().timeout(REQUEST_TIME);
+        let sending = room
+            .send_raw(UPDATE_EVENT_TYPE, content)
+            .with_transaction_id(id)
+            .with_request_config(once);
+        match timeout(REQUEST_TIME, sending).await {
+            Ok(Ok(sent)) => Ok(sent.response.event_id.to_string()),
+            Ok(Err(err)) => match err.client_api_error_kind() {
+                Some(ErrorKind::Forbidden | ErrorKind::TooLarge) => {
+                    Err(PortError::Refused(err.into()))
+                }
+                _ => Err(failed(err)),
+            },
+            Err(_) => Err(too_slow()),
+        }
     }
 
-    async fn find_operation(&self, _: &str, _: &str, _: &str) -> Result<Option<String>, PortError> {
-        Err(PortError::Failed(anyhow!("sending is not built yet")))
+    async fn find_operation(
+        &self,
+        room_id: &str,
+        root_event_id: &str,
+        op_id: &str,
+    ) -> Result<Option<String>, PortError> {
+        let Some(room) = self.joined_room(room_id)? else {
+            return Err(PortError::Failed(anyhow!("not in this room")));
+        };
+        let root = EventId::parse(root_event_id).map_err(failed)?;
+        let bot = room.own_user_id().as_str();
+        let changes = changes_to(&room, root).await?;
+        let mut own = changes.events.iter().filter(|event| event.sender == bot);
+        let found = own.find(|event| match decode(&event.as_raw(true)) {
+            Some(Decoded::ListOperation { operation, .. }) => operation.op_id == op_id,
+            Some(Decoded::LedgerOperation { operation, .. }) => operation.op_id == op_id,
+            _ => false,
+        });
+        match found {
+            Some(event) => Ok(Some(event.event_id.clone())),
+            // Somebody else's unreadable message is not the one looked for.
+            None if changes.all_pages && !changes.unreadable_from.contains(bot) => Ok(None),
+            None => Err(PortError::Failed(anyhow!("not every change can be read"))),
+        }
     }
 }
 
 /// Everything that refers to an object, as far as it can be read.
 struct Changes {
     events: Vec<Fetched>,
-    complete: bool,
+    /// Who sent something that cannot be decrypted.
+    unreadable_from: BTreeSet<String>,
+    /// False when there were too many to read them all.
+    all_pages: bool,
 }
 
 async fn changes_to(room: &Room, root: OwnedEventId) -> Result<Changes, PortError> {
     let mut changes = Changes {
         events: Vec::new(),
-        complete: true,
+        unreadable_from: BTreeSet::new(),
+        all_pages: false,
     };
     let mut from = None;
     for _ in 0..MAX_CHANGE_PAGES {
@@ -223,7 +291,8 @@ async fn changes_to(room: &Room, root: OwnedEventId) -> Result<Changes, PortErro
         let page = limited(room.relations(root.clone(), options)).await?;
         for event in &page.chunk {
             if event.kind.is_utd() {
-                changes.complete = false;
+                let sender = event.sender().map(|id| id.to_string());
+                changes.unreadable_from.insert(sender.unwrap_or_default());
             } else {
                 changes.events.extend(Fetched::new(event));
             }
@@ -231,10 +300,12 @@ async fn changes_to(room: &Room, root: OwnedEventId) -> Result<Changes, PortErro
         // Despite its documentation, `prev_batch_token` is not the way on.
         match page.next_batch_token {
             Some(token) => from = Some(token),
-            None => return Ok(changes),
+            None => {
+                changes.all_pages = true;
+                break;
+            }
         }
     }
-    changes.complete = false;
     Ok(changes)
 }
 

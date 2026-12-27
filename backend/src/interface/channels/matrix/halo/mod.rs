@@ -1,6 +1,8 @@
 //! What Halo, the owner's Matrix client, puts in a room beside plain messages.
 
 #[cfg(test)]
+mod bot_operations;
+#[cfg(test)]
 mod conformance;
 pub mod index;
 mod port;
@@ -8,7 +10,7 @@ mod trust;
 mod wire;
 
 pub use port::MatrixSharedRooms;
-pub use wire::{decode, read_object, root_kind, Decoded, RawEvent};
+pub use wire::{decode, encode, read_object, root_kind, Decoded, RawEvent, UPDATE_EVENT_TYPE};
 
 /// The content key of an Interactive Message: a list, ledger, card, …
 const OBJECT_KEY: &str = "one.mbm.halo.interactive";

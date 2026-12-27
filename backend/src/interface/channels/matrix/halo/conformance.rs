@@ -23,7 +23,7 @@ const OTHER_KINDS: [&str; 4] = ["wheel", "card", "dice", "coinNotice"];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Case {
+pub(super) struct Case {
     name: String,
     events: Vec<Event>,
     /// By the event id of the object's root.
@@ -158,8 +158,15 @@ fn entry_json(entry: &LedgerEntry) -> Value {
 #[test]
 fn every_case_reads_as_in_halo() {
     let cases: Vec<Case> = serde_json::from_str(CASES).unwrap();
+    let (lists, ledgers) = run(&cases);
+    assert!(lists > 0 && ledgers > 0, "{lists} lists, {ledgers} ledgers");
+}
+
+/// Compares what every case expects with what we read, and returns how many
+/// lists and ledgers that were.
+pub(super) fn run(cases: &[Case]) -> (usize, usize) {
     let (mut lists, mut ledgers) = (0, 0);
-    for case in &cases {
+    for case in cases {
         let events: Vec<_> = case.events.iter().map(Event::raw).collect();
         let mut read = BTreeMap::new();
         for (event, raw) in case.events.iter().zip(&events) {
@@ -189,5 +196,5 @@ fn every_case_reads_as_in_halo() {
         });
         assert_eq!(read, expected, "{}", case.name);
     }
-    assert!(lists > 0 && ledgers > 0, "{lists} lists, {ledgers} ledgers");
+    (lists, ledgers)
 }
