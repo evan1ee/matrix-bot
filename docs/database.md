@@ -269,10 +269,12 @@ The full cutover procedure for the PostgreSQL foundation branch (pre-boot backup
 Tests need a throwaway PostgreSQL server, never a real one:
 
 ```bash
-docker run -d --name pg18-test -p 55433:5432 -e POSTGRES_PASSWORD=bot pgvector/pgvector:pg18
+docker run -d --name pg18-test --shm-size 1g -p 55433:5432 -e POSTGRES_PASSWORD=bot pgvector/pgvector:pg18
 export TEST_DATABASE_URL=postgres://postgres:bot@127.0.0.1:55433/postgres
 export PG_TEST_URL=$TEST_DATABASE_URL
 ```
+
+Keep `--shm-size`: the full suite needs more than Docker's default of 64 MB (94 MB on 2026-12-27), and without it hundreds of tests fail with `could not resize shared memory segment`.
 
 Use `127.0.0.1`, not `localhost`. On Windows, Docker Desktop publishes the port on IPv4 and IPv6, and under the suite's parallel connection load connections over `localhost` (which can resolve to `::1`) are reset: the suite then fails with a scatter of `PoolTimedOut` and `Failed to connect to PostgreSQL` in a different set of tests each run, and passes in full over `127.0.0.1`.
 
