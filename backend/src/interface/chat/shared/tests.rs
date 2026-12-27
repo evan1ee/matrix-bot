@@ -11,15 +11,15 @@ use crate::domain::channels::ConversationAddress;
 use crate::interface::channels::matrix::modules::build_modules;
 use crate::interface::chat::test_support::context;
 
-struct Chat {
-    rooms: Arc<FakeRooms>,
+pub(super) struct Chat {
+    pub rooms: Arc<FakeRooms>,
     services: AppServices,
     ann: AccountId,
     db: Database,
 }
 
 /// Ann's private chat with the bot is `!room:a`; she shares `!flat:x` with Bob.
-async fn chat() -> Chat {
+pub(super) async fn chat() -> Chat {
     let pool = crate::db::pool::test_pool().await;
     let rooms = Arc::new(FakeRooms::default());
     rooms.room("!room:a", &["@ann:x"]);
@@ -34,24 +34,24 @@ async fn chat() -> Chat {
 }
 
 impl Chat {
-    fn context(&self, args: &str) -> CommandContext {
+    pub fn context(&self, args: &str) -> CommandContext {
         let mut ctx = context("shared", args, &format!("!shared {args}"));
         ctx.owner_id = self.ann;
         ctx
     }
 
-    async fn answer(&self, ctx: &CommandContext) -> String {
+    pub async fn answer(&self, ctx: &CommandContext) -> String {
         let reply = SharedModule::new();
         let reply = reply.handle_command(ctx, &self.services, &self.db).await;
         reply.unwrap().html_body().to_owned()
     }
 
-    async fn say(&self, args: &str) -> String {
+    pub async fn say(&self, args: &str) -> String {
         self.answer(&self.context(args)).await
     }
 }
 
-fn assert_has(html: &str, parts: &[&str]) {
+pub(super) fn assert_has(html: &str, parts: &[&str]) {
     for part in parts {
         assert!(html.contains(part), "no {part:?} in {html}");
     }
@@ -219,7 +219,14 @@ async fn it_never_asks_the_ai() {
     let modules = build_modules(&config).await;
     let chat = chat().await;
     chat.rooms.share_list("!flat:x", "Groceries", &["Milk"]);
-    for args in ["", "show groceries", "show nothing", "what do I need?"] {
+    for args in [
+        "",
+        "show groceries",
+        "show nothing",
+        "add",
+        "undo",
+        "what do I need?",
+    ] {
         let ctx = chat.context(args);
         let reply = modules.dispatch(&ctx, &chat.services, &chat.db).await;
         assert!(!reply.unwrap().is_ai, "{args:?}");

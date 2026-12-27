@@ -1,6 +1,8 @@
 //! `!shared`: the lists and expense ledgers people keep in their Halo rooms.
 //! It never uses the AI.
 
+mod write;
+
 use async_trait::async_trait;
 
 use crate::application::shared_objects::{
@@ -24,7 +26,12 @@ const OVERVIEW_LINES: usize = 5;
 const MAX_HTML_BYTES: usize = 12_000;
 
 const USAGE: &str = "Use <code>!shared</code> for the lists and ledgers you share, or \
-                     <code>!shared show &lt;name&gt;</code> for one of them.";
+                     <code>!shared show &lt;name&gt;</code> for one of them. To change one:\
+                     <br/>• <code>!shared add &lt;list&gt;: &lt;item&gt;</code>\
+                     <br/>• <code>!shared done &lt;list&gt;: &lt;item&gt;</code>\
+                     <br/>• <code>!shared spent &lt;ledger&gt;: &lt;amount&gt; &lt;what&gt;</code>\
+                     <br/>• <code>!shared undo</code>\
+                     <br/>Put a name in quotes if it has a colon in it.";
 
 #[derive(Default)]
 pub struct SharedModule;
@@ -57,6 +64,26 @@ impl BotModule for SharedModule {
                 "shared show",
                 "!shared show <name>",
                 "Show one shared list or ledger in full",
+            ),
+            help(
+                "shared add",
+                "!shared add <list>: <item>",
+                "Add an item to a shared list",
+            ),
+            help(
+                "shared done",
+                "!shared done <list>: <item>",
+                "Tick an item on a shared list",
+            ),
+            help(
+                "shared spent",
+                "!shared spent <ledger>: <amount> <what>",
+                "Record an expense you paid, split evenly with everybody in the room",
+            ),
+            help(
+                "shared undo",
+                "!shared undo",
+                "Take back the last item or expense I added for you",
             ),
         ]
     }
@@ -94,7 +121,10 @@ async fn respond(ctx: &CommandContext, services: &AppServices) -> Result<String,
             let search = shared.find(&ctx.owner_id, &audience, name).await?;
             Ok(search_result(name, &search))
         }
-        _ => Ok(USAGE.to_owned()),
+        verb => {
+            let answer = write::respond(ctx, shared, audience, verb, name.trim()).await?;
+            Ok(answer.unwrap_or_else(|| USAGE.to_owned()))
+        }
     }
 }
 
@@ -115,16 +145,18 @@ fn search_result(name: &str, search: &Search) -> String {
             lines.push(&heading(object));
             details(object, &mut lines);
         }
-        Found::Several(objects) => {
-            lines.push("Several fit that name. Which one do you mean?");
-            lines.push_all(objects, |object| format!("• {}", heading(object)));
-        }
+        Found::Several(objects) => which_one(objects, &mut lines),
         Found::Nothing => lines.push(&format!(
             "I found no shared list or ledger called “{}”.",
             html_escape(name)
         )),
     }
     lines.finish(&search.omissions)
+}
+
+fn which_one(objects: &[ListedObject], lines: &mut Lines) {
+    lines.push("Several fit that name. Which one do you mean?");
+    lines.push_all(objects, |object| format!("• {}", heading(object)));
 }
 
 /// An answer that stays short enough to send.
