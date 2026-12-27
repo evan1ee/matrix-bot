@@ -36,7 +36,7 @@ async fn home() -> Home {
         rooms.share_list(room, title, &["Secret item"]);
     }
     let (services, ids) = services_with(&pool, &rooms, &["ann"]).await;
-    let ann = ids[0].clone();
+    let ann = ids[0];
     let telegram = PlatformUserId::parse(Channel::Telegram, "42").unwrap();
     let telegram = PlatformIdentity::new(Channel::Telegram, telegram, None);
     assert!(identities::bind(&pool, &ann, &telegram).await.unwrap());

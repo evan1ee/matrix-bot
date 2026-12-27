@@ -13,7 +13,7 @@ async fn flat() -> (Arc<FakeRooms>, AppServices, AccountId) {
     let rooms = Arc::new(FakeRooms::default());
     rooms.room("!flat:x", &["@ann:x", "@bob:x"]);
     let (services, ids) = services_with(&pool, &rooms, &["ann"]).await;
-    (rooms, services, ids[0].clone())
+    (rooms, services, ids[0])
 }
 
 async fn call(services: &AppServices, owner: &AccountId, name: &str, args: Value) -> Value {

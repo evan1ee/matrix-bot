@@ -184,7 +184,7 @@ impl SharedObjectService {
         let outcomes: Vec<(IndexedRoot, Outcome)> = stream::iter(roots)
             .map(|root| {
                 let service = self.clone();
-                let account = account.clone();
+                let account = *account;
                 async move {
                     let outcome = service.read_one(&account, &root, deadline).await;
                     (root, outcome)

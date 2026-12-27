@@ -312,7 +312,7 @@ pub enum LedgerReading { Complete(LedgerState), Partial { title: String, currenc
 - [x] `sandbox::CHAT_ONLY_TOOLS`: removed from the definitions an agent run sees, and refused by `is_tool_allowed` even with no whitelist.
 - [x] Tests: a user goal can neither see nor call them; a web turn on a group's thread sees only that group; a turn with no flag set sees nothing outside Matrix; the stored history holds no list text; a sensitive tool after a read needs confirmation; the tool count goes from 61 to 63.
 - [x] Commit `feat: let the assistant read shared lists when asked`. Update `HANDOFF.md`.
-- [ ] Run the gate (started, not finished; see `HANDOFF.md`).
+- [x] Run the gate.
 
 **Built differently (Tasks 9 to 13)**
 

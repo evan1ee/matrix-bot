@@ -28,7 +28,7 @@ async fn chat() -> Chat {
     Chat {
         rooms,
         services,
-        ann: ids[0].clone(),
+        ann: ids[0],
         db: Database { pool },
     }
 }
@@ -36,7 +36,7 @@ async fn chat() -> Chat {
 impl Chat {
     fn context(&self, args: &str) -> CommandContext {
         let mut ctx = context("shared", args, &format!("!shared {args}"));
-        ctx.owner_id = self.ann.clone();
+        ctx.owner_id = self.ann;
         ctx
     }
 

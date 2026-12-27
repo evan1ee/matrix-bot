@@ -10,12 +10,11 @@ use matrix_sdk::test_utils::mocks::MatrixMockServer;
 use matrix_sdk::Client;
 use matrix_sdk_test::{JoinedRoomBuilder, LeftRoomBuilder};
 use serde_json::{json, Value};
-use sqlx::PgPool;
 
 use super::*;
 use crate::application::AppServices;
 use crate::config::Config;
-use crate::db::Database;
+use crate::db::{Database, DbPool};
 use crate::domain::shared_objects::ObjectKind;
 use crate::infrastructure::postgres::repositories::shared_objects as repo;
 use crate::interface::channels::inbound::Inbound;
@@ -35,7 +34,7 @@ struct Bot {
     server: MatrixMockServer,
     client: Client,
     services: AppServices,
-    pool: PgPool,
+    pool: DbPool,
 }
 
 async fn bot() -> Bot {

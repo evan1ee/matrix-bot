@@ -37,12 +37,12 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
     vec![
         ToolDefinition::function(
             LIST,
-            &format!("List the to-do lists and expense ledgers the user shares with others in chat rooms, with open items and balances. {WHEN}"),
+            format!("List the to-do lists and expense ledgers the user shares with others in chat rooms, with open items and balances. {WHEN}"),
             json!({ "type": "object", "properties": {} }),
         ),
         ToolDefinition::function(
             GET,
-            &format!("Read one shared to-do list or expense ledger in full: items, entries, balances and who should pay whom. {WHEN}"),
+            format!("Read one shared to-do list or expense ledger in full: items, entries, balances and who should pay whom. {WHEN}"),
             json!({
                 "type": "object",
                 "properties": {
