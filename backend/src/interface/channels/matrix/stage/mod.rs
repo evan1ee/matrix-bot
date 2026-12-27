@@ -211,6 +211,11 @@ pub fn tool_to_stage_label(tool_name: &str) -> &'static str {
         "record_finance_entry" | "create_recurring_bill" => "⚡ 正在记录支出...",
         "set_reminder" | "create_reminder" => "⚡ 正在设定提醒...",
         "add_todo" | "complete_todo" => "⚡ 正在更新待办事项...",
+        "list_shared_objects" | "get_shared_object" => "🤝 正在读取共享清单...",
+        "add_shared_list_item"
+        | "check_shared_list_item"
+        | "add_shared_expense"
+        | "undo_shared_change" => "🤝 正在更新共享清单...",
         "search_web" => "🌐 正在联网搜索验证...",
         "log_habit" => "🔥 正在打卡记录习惯...",
         "log_footprint" => "📍 正在记录足迹...",

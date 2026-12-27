@@ -1,5 +1,8 @@
-//! AI and MCP tools that read Halo's shared lists and expense ledgers. The
-//! audience comes from the caller, never from the model.
+//! AI and MCP tools for Halo's shared lists and expense ledgers: the reading
+//! ones here, the changing ones in `write`. The audience comes from the
+//! caller, never from the model.
+
+mod write;
 
 use serde_json::{json, Value};
 use tracing::error;
@@ -14,9 +17,19 @@ use crate::domain::shared_objects::{
 };
 use crate::infrastructure::inference::llm::ToolDefinition;
 
-/// Their arguments and results hold other people's words, so neither is logged
-/// or stored; and an agent run, which nobody is watching, may not call them.
-pub const SHARED_TOOLS: &[&str] = &[LIST, GET];
+/// Their arguments and results hold what people share, so neither is logged;
+/// and an agent run, which nobody is watching, may not call them.
+pub const SHARED_TOOLS: &[&str] = &[
+    LIST,
+    GET,
+    write::ADD_ITEM,
+    write::CHECK_ITEM,
+    write::ADD_EXPENSE,
+    write::UNDO,
+];
+/// The ones whose results hold other people's words. The others repeat only
+/// what they were asked to do.
+pub const SHARED_READ_TOOLS: &[&str] = &[LIST, GET];
 
 const LIST: &str = "list_shared_objects";
 const GET: &str = "get_shared_object";
@@ -34,7 +47,7 @@ reflection. \"My todos\" and \"remind me\" are personal: use the todo and remind
 unclear which one is meant, ask.";
 
 pub fn tool_definitions() -> Vec<ToolDefinition> {
-    vec![
+    let mut tools = vec![
         ToolDefinition::function(
             LIST,
             format!("List the to-do lists and expense ledgers the user shares with others in chat rooms, with open items and balances. {WHEN}"),
@@ -54,7 +67,9 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
                 "required": ["name"]
             }),
         ),
-    ]
+    ];
+    tools.extend(write::tool_definitions());
+    tools
 }
 
 pub async fn execute_tool(
@@ -67,7 +82,7 @@ pub async fn execute_tool(
     let result = match name {
         LIST => list(services, owner_id, audience).await,
         GET => get(services, owner_id, audience, args).await,
-        _ => return None,
+        _ => write::execute(services, owner_id, audience, name, args).await?,
     };
     Some(result.map(|value| value.to_string()).map_err(reason))
 }
@@ -80,8 +95,10 @@ fn reason(err: AppError) -> String {
         | AppError::Forbidden(msg)
         | AppError::Conflict(msg) => msg,
         AppError::Database(_) | AppError::External { .. } => {
-            error!(error = ?err, "Could not read shared objects for the assistant");
-            "The shared lists could not be read right now.".to_owned()
+            error!(error = ?err, "A shared list tool failed for the assistant");
+            "That did not work right now. If it was a change, look at the list or ledger before \
+             you repeat it."
+                .to_owned()
         }
     }
 }

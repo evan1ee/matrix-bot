@@ -11,6 +11,9 @@ pub const DEFAULT_SENSITIVE_TOOLS: &[&str] = &[
     "withdraw_portfolio_cash",
     "deposit_portfolio_cash",
     "pay_recurring_bill",
+    // Other people owe or are owed what these say
+    "add_shared_expense",
+    "undo_shared_change",
     // Irreversible deletions
     "delete_finance_entry",
     "delete_todo",

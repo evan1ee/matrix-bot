@@ -8,7 +8,7 @@ use crate::application::shared_objects::ObjectReading;
 use crate::domain::shared_objects::ObjectKind;
 
 /// Ann shares `!flat:x` with Bob.
-async fn flat() -> (Arc<FakeRooms>, AppServices, AccountId) {
+pub(super) async fn flat() -> (Arc<FakeRooms>, AppServices, AccountId) {
     let pool = crate::db::pool::test_pool().await;
     let rooms = Arc::new(FakeRooms::default());
     rooms.room("!flat:x", &["@ann:x", "@bob:x"]);
@@ -103,7 +103,7 @@ async fn the_audience_is_not_the_models_to_choose() {
     let (rooms, services, ann) = flat().await;
     rooms.share_list("!flat:x", "Groceries", &["Milk"]);
     let args = json!({ "name": "Groceries", "audience": "private", "room_id": "!flat:x" });
-    for tool in SHARED_TOOLS {
+    for tool in SHARED_READ_TOOLS {
         let result = execute_tool(&services, &ann, &Audience::Nobody, tool, &args).await;
         assert!(result.unwrap().unwrap_err().contains("private chat"));
     }

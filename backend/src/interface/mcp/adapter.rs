@@ -5,6 +5,7 @@ use tracing::{debug, warn};
 use super::protocol::{CallToolParams, CallToolResult, McpTool, ToolContent};
 use crate::llm::tools::definitions::all_tool_definitions;
 use crate::llm::tools::executor;
+use crate::llm::tools::shared::SHARED_TOOLS;
 
 /// Translates all unified AI function calling tool definitions into standard MCP tool schemas.
 pub fn get_mcp_tools() -> Vec<McpTool> {
@@ -55,7 +56,12 @@ pub async fn call_mcp_tool(
             is_error: Some(false),
         },
         Err(err) => {
-            warn!("MCP tool call '{}' failed: {}", params.name, err);
+            // The reason can name people in a shared room.
+            if SHARED_TOOLS.contains(&params.name.as_str()) {
+                warn!("MCP tool call '{}' failed", params.name);
+            } else {
+                warn!("MCP tool call '{}' failed: {}", params.name, err);
+            }
             CallToolResult {
                 content: vec![ToolContent::Text { text: err }],
                 is_error: Some(true),

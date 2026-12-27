@@ -60,10 +60,14 @@ mod tests {
     #[tokio::test]
     async fn test_tool_definitions() {
         let defs = ToolRegistry::get_tool_definitions();
-        assert_eq!(defs.len(), 63);
+        assert_eq!(defs.len(), 67);
         let names: Vec<_> = defs.iter().map(|d| d.function.name.as_str()).collect();
         assert!(names.contains(&"list_shared_objects"));
         assert!(names.contains(&"get_shared_object"));
+        assert!(names.contains(&"add_shared_list_item"));
+        assert!(names.contains(&"check_shared_list_item"));
+        assert!(names.contains(&"add_shared_expense"));
+        assert!(names.contains(&"undo_shared_change"));
         assert!(names.contains(&"get_my_tasks"));
         assert!(names.contains(&"add_todo"));
         assert!(names.contains(&"complete_todo"));
