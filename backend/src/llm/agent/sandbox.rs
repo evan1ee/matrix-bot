@@ -118,7 +118,7 @@ mod tests {
         // An injected quote could silence a reminder or rewrite settings.
         assert!(is_sensitive_tool("cancel_reminder", None));
         assert!(is_sensitive_tool("update_my_settings", None));
-        // Too common to confirm every time; see HANDOFF.
+        // Too common to confirm every time.
         assert!(!is_sensitive_tool("update_todo", None));
 
         let custom = vec!["custom_risky_tool".to_string()];

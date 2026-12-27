@@ -3,7 +3,7 @@
 //! Every platform is a `ChannelAdapter`: it turns platform events into
 //! `IncomingMessage`s for the shared pipeline and delivers `OutgoingMessage`s
 //! the application produces. Business rules never live here; an adapter
-//! translates, authenticates the sender and formats the reply (spec §3.2).
+//! translates, authenticates the sender and formats the reply.
 //!
 //! - `message`: the platform-neutral message, reply and content types.
 //! - `adapter`: the `ChannelAdapter` trait and its error type.

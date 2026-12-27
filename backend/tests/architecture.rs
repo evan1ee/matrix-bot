@@ -1,5 +1,4 @@
-//! Source-level guard for the dependency rule in
-//! docs/superpowers/specs/2026-09-24-postgres-foundation-design.md §3.1.
+//! Source-level guard for the dependency rule in AGENTS.md §3.1.
 //! A scan, not a compiler guarantee: cheap, and it catches the regressions
 //! that matter (an adapter type leaking into domain, SQL in a handler).
 

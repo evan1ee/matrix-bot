@@ -1,4 +1,4 @@
-//! The inbound pipeline every channel shares (spec §5, steps 2-4).
+//! The inbound pipeline every channel shares.
 //!
 //! An adapter parses its platform's syntax (step 1) into an [`InboundText`] and
 //! sends the reply (step 5) so it can attach its own progress UI. Everything in

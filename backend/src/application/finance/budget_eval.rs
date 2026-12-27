@@ -1,6 +1,6 @@
 //! Budget threshold evaluation, run inside the transaction of every expense write so
 //! the ledger row, the alert rows, the event and the delivery job commit or roll back
-//! together (spec §5.3).
+//! together.
 
 use chrono::Utc;
 use sqlx::Postgres;

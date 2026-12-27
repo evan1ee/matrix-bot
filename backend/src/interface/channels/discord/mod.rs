@@ -1,4 +1,4 @@
-//! The Discord adapter (spec §8.2, plan B).
+//! The Discord adapter.
 //!
 //! Slash commands (`/todo /expense /portfolio /ask /link /help`, each one
 //! string, D6) and DM text are normalized into `IncomingMessage`s for the shared

@@ -35,7 +35,7 @@ const fn args(name: &'static str, description: &'static str) -> CommandSpec {
     }
 }
 
-/// `/todo /expense /portfolio /ask /link /help` (spec §8.2).
+/// `/todo /expense /portfolio /ask /link /help`.
 pub const COMMANDS: &[CommandSpec] = &[
     args("todo", "Your todo list: add, list, done"),
     args("expense", "Record and list expenses"),

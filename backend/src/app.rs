@@ -36,7 +36,7 @@ use crate::interface::http;
 use crate::interface::jobs::Outbound;
 use crate::jobs;
 
-/// Signal to return, including closing the database pool (spec §5.3).
+/// Signal to return, including closing the database pool.
 pub const SHUTDOWN_GRACE: Duration = Duration::from_secs(15);
 
 /// A long-lived task `run` owns, named for the shutdown log.

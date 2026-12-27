@@ -1,4 +1,4 @@
-//! Chat-initiated account linking for every channel (spec §7.2, D1/D4).
+//! Chat-initiated account linking for every channel.
 //!
 //! Proof of *identity* ownership is the direct conversation that minted the
 //! token; proof of *account* ownership is the passkey session that claims it.

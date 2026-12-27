@@ -16,19 +16,21 @@ Where each kind of knowledge lives, and the conventions every document follows. 
 | Build or restyle the web UI | [`../Design.md`](../Design.md) |
 | Pick up unfinished work or see what is settled | [`superpowers/HANDOFF.md`](superpowers/HANDOFF.md) |
 | Cut over to production | [`superpowers/runbooks/`](superpowers/runbooks/) |
-| Read the design behind a finished subsystem | [`superpowers/specs/`](superpowers/specs/) |
-| Find the open findings of a review | [`superpowers/reviews/`](superpowers/reviews/) |
 | See ideas nobody has committed to | [`brainstorming.md`](brainstorming.md) |
+
+## The rule
+
+The code is the specification. A document exists only for what reading the code would not tell you: why, what must not be done, what an operator does, what is pending. Anything the code answers is deleted, not maintained.
 
 ## Kinds of document
 
 | Kind | Describes | Lifetime |
 |---|---|---|
 | Rules (`AGENTS.md`) | what to do and what never to do | updated when a rule changes |
-| Reference (`architecture`, `database`, `api`, `llm`) | the system as the code makes it | always current; changed in the same commit as the code |
+| Reference (`architecture`, `database`, `api`, `llm`) | reasons, invariants and contracts the code cannot show | always current; changed in the same commit as the code |
 | State (`HANDOFF.md`) | what is done, open and settled | rewritten as work lands |
 | Runbook | an operator procedure with rollback | kept until the procedure is obsolete |
-| Spec, plan, review | one decision or audit at a point in time | deleted when fully shipped; git history keeps it |
+| Spec, plan, review | one decision or audit at a point in time | written for work in flight under `superpowers/`; deleted when shipped, keeping any ruling in `HANDOFF.md` |
 
 ## Conventions
 
@@ -37,7 +39,7 @@ Where each kind of knowledge lives, and the conventions every document follows. 
 3. **Cite code, not review IDs.** Name the file, type or test (`interface/channels/inbound.rs`, `only_application_publishes_to_the_outbox`). Finding IDs such as `H4` or `R71` mean nothing once the review is deleted; they belong only in the review itself and in a HANDOFF ruling that points at it.
 4. **Do not record numbers that rot.** No test counts, line counts or "N endpoints". State the command that produces the number.
 5. **Style.** Sentence-case headings. File and symbol names in backticks. Shell snippets in fenced `bash` blocks, without a `$` prompt. Relative links, never absolute paths. `README.md` files may use emoji headings; reference documents do not.
-6. **Dated documents carry a status.** A spec or review opens with `Status: Proposed | Approved | Implemented (date)`. A ruling reads `Ruling: <decision> — <why> — <cost if wrong>` and goes in `HANDOFF.md` §5.
+6. **Dated documents carry a status.** A spec or review opens with `Status: Proposed | Approved | Implemented (date)`. A ruling reads `Ruling: <decision> — <why> — <cost if wrong>` and goes in `HANDOFF.md` §4.
 7. **File names.** Reference documents are lower-case nouns (`database.md`). Specs, plans and reviews are `YYYY-MM-DD-topic.md` under `docs/superpowers/{specs,plans,reviews}/`.
 
 ## Checking a document against the code
