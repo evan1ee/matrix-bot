@@ -98,6 +98,31 @@ pub struct Omissions {
     pub unread: usize,
 }
 
+impl Omissions {
+    /// What to tell the person, in plain sentences.
+    pub fn notes(&self) -> Vec<String> {
+        let mut notes = Vec::new();
+        if self.unread > 0 {
+            let unread = self.unread;
+            notes.push(format!(
+                "{unread} could not be read right now. Try again in a moment."
+            ));
+        }
+        if self.more_not_shown {
+            notes.push(format!(
+                "There are more; I only look at the newest {MAX_OBJECTS}."
+            ));
+        }
+        if self.older_may_be_missing {
+            notes.push(
+                "Older ones may be missing: I can only read what was shared since I joined the room."
+                    .to_owned(),
+            );
+        }
+        notes
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Overview {
     pub objects: Vec<ListedObject>,
