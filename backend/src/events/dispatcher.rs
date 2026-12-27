@@ -1,4 +1,4 @@
-//! Delivers durable outbox copies (spec §5.4). One task per process;
+//! Delivers durable outbox copies. One task per process;
 //! `SKIP LOCKED` keeps several processes apart and the claim lease makes a
 //! crashed claim reappear. Idles while the sink is not ready, so a Matrix
 //! outage burns no attempts.

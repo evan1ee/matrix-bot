@@ -5,10 +5,8 @@ Durable version of the two pre-merge gates for `refactor/postgres-foundation`
 are temporary). Follow this in order before merging, and again before the
 first production boot on the new binary.
 
-See `docs/superpowers/specs/2026-09-24-postgres-foundation-design.md` for the
-design rationale and `docs/database.md` (Migrations),
-`docs/architecture.md` (Matrix session and crypto store; Verification) for the invariants this
-protects.
+See `docs/database.md` (Migrations) and `docs/architecture.md` (Matrix session
+and crypto store; Verification) for the invariants this protects.
 
 ## 1. Before the first boot
 

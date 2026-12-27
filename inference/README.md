@@ -10,51 +10,6 @@ It provides four capabilities:
 
 ---
 
-## 📁 Repository Layout
-
-```text
-inference/
-├── Cargo.toml
-├── README.md
-├── models/                     # Model weights (gitignored except .gitkeep)
-│   ├── .gitignore
-│   ├── ocr/                   # PaddleOCR ONNX models
-│   ├── stt/                   # SenseVoice ONNX model + tokens
-│   ├── embeddings/            # multilingual-e5-small model + tokenizer
-│   └── tts/                   # Kokoro TTS model, voices, lexicons, and FSTs
-└── src/
-    ├── main.rs                # Server entry point & async task orchestration
-    ├── config.rs              # Runtime configuration & environment loading
-    ├── download.rs            # Resilient chunked model downloading with idle timeouts
-    ├── provision.rs           # Background concurrent model auto-provisioning
-    ├── test_support.rs        # Test fixtures & ephemeral test HTTP servers
-    ├── api/                   # HTTP routing & API handlers
-    │   ├── mod.rs             # Axum router & /health endpoint
-    │   ├── ocr.rs             # POST /ocr
-    │   ├── stt.rs             # POST /v1/audio/transcriptions
-    │   ├── tts.rs             # POST /v1/audio/speech
-    │   └── embeddings.rs      # POST /v1/embeddings
-    ├── ocr/                   # OCR inference & model resolution
-    │   ├── mod.rs             # Module exports
-    │   └── paddle.rs          # PaddleOCR ONNX engine
-    ├── stt/                   # Speech-to-text inference & audio decoding
-    │   ├── mod.rs             # Module exports
-    │   ├── audio.rs           # Audio decoding (WAV, MP3, AAC, FLAC, Ogg Opus) to 16kHz mono PCM
-    │   └── sherpa.rs          # Sherpa-onnx SenseVoice offline recognizer
-    ├── embeddings/            # Text embeddings (multilingual-e5-small)
-    │   ├── mod.rs             # Constants, model-presence check
-    │   ├── engine.rs          # Lazy one-time load, FIFO-serialised access
-    │   ├── model.rs           # ONNX session + tokenizer, batching
-    │   ├── pooling.rs         # Masked mean-pool + L2 normalisation
-    │   └── provision.rs       # Pinned, SHA-256-verified model download
-    └── tts/                   # Text-to-speech synthesis & audio encoding
-        ├── mod.rs             # Module exports
-        ├── kokoro.rs          # Kokoro multi-language TTS engine
-        └── opus.rs            # RFC 7845 Ogg Opus audio encoder
-```
-
----
-
 ## 🚀 Running Locally
 
 ### Option 1: Native (Cargo)

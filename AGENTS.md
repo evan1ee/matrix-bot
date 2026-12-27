@@ -12,7 +12,7 @@ Rules for coding agents working in this repository. This file says **how to work
 | Frontend design system | [`Design.md`](Design.md) |
 | Setup, deployment, command reference | [`README.md`](README.md) |
 
-> **All architectural phases implemented.** Before any change, read [`docs/superpowers/HANDOFF.md`](docs/superpowers/HANDOFF.md): status, operational cutover gates, settled decisions, and hard safety rules.
+> **All architectural phases implemented.** Before any change, read [`docs/superpowers/HANDOFF.md`](docs/superpowers/HANDOFF.md): pending operator work, open items and settled rulings.
 
 ```text
                           AGENTS.md
@@ -127,7 +127,7 @@ Chat features are independent `BotModule`s (`interface/chat/mod.rs`), registered
 2. **Plan.** For a non-trivial feature identify the interaction path (interface → service → domain → repository → PostgreSQL), data changes, API changes, migration, authentication/authorization, tests and compatibility. **Plans and specs go in `docs/superpowers/`**: designs in `specs/`, plans in `plans/`, named `YYYY-MM-DD-topic.md`. A design needs the user's approval before its plan; a plan exists before code.
 3. **Implement vertically**: one feature at a time through `domain → application → persistence → API/chat → tests`, not one architectural layer across every feature. Start with a failing test.
 4. **Verify** with the gates in §8.
-5. **Record progress** in `docs/superpowers/HANDOFF.md` in the same commit as the work, so another agent can take over: status table, rulings (`Ruling: <decision> — <why> — <cost if wrong>`), next actions. Progress lives in git, never in an ignored scratch folder.
+5. **Record progress** in `docs/superpowers/HANDOFF.md` in the same commit as the work, so another agent can take over: rulings (`Ruling: <decision> — <why> — <cost if wrong>`), pending and open items. Progress lives in git, never in an ignored scratch folder.
 6. **Report** (§10).
 
 Decide ambiguities yourself using the design doc as authority and write the decision down. Stop and ask the user only for irreversible actions, security-sensitive actions, anything outside the repository (push, merge, PR, production data, a live Matrix login), or a plan so broken every path forward is a guess.
@@ -265,7 +265,7 @@ Tests verify behavior, not implementation: Given/When/Then, at the lowest level 
 
 - **Commits:** Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`; `!` for a breaking change). Keep each commit one logical change.
 - **Forge:** `gitea` (`git.mbm.one`) is primary — push and open pull requests there; `origin` (GitHub) is a mirror updated by hand. `gh` and GitHub MCP tools see only the mirror. A PR description covers **all** commits on the branch, a test plan with checkboxes, and the gates the owner still runs. CI runs only for `master` and PRs into it. No token available: push the branch and hand over the `…/pulls/new/<branch>` link; never ask for or embed a token.
-- **Documentation** explains architectural decisions, non-obvious constraints, operational procedures and external contracts — not code line by line. When a decision changes, update the owning doc (`docs/architecture.md`, `database.md`, `api.md`, `llm.md`) in the same change. Plans, specs and progress live in `docs/superpowers/`; completed history is deleted rather than accumulated.
+- **Documentation:** the code is the specification. Write down only what it cannot show — why, constraints, operational procedures, external contracts, pending work — never what it does. When a decision changes, update the owning doc (`docs/architecture.md`, `database.md`, `api.md`, `llm.md`) in the same change. Plans, specs and progress live in `docs/superpowers/`; completed history is deleted rather than accumulated.
 - **Final response** summarizes: (1) what changed; (2) important architectural decisions; (3) files/modules changed; (4) tests and checks executed, with results; (5) remaining limitations and follow-up work.
 
 ## 11. Gotchas

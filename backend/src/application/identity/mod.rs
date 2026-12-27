@@ -2,8 +2,8 @@
 //!
 //! An adapter hands over the `PlatformIdentity` it authenticated from the
 //! platform (never a model- or client-supplied owner) and gets back the
-//! account it speaks as, under that channel's provisioning policy
-//! (spec §7.2, invariants 1-2): Matrix auto-provisions an unknown sender,
+//! account it speaks as, under that channel's provisioning policy:
+//! Matrix auto-provisions an unknown sender,
 //! every newer channel must be linked from an existing account first.
 
 mod link;

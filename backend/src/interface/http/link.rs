@@ -1,4 +1,4 @@
-//! Chat-initiated account linking, web half (spec §7.3).
+//! Chat-initiated account linking, web half.
 //!
 //! The token arrives in a request body, never a URL, and is not echoed or
 //! logged here: it is a bearer secret for ten minutes.

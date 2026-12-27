@@ -19,10 +19,10 @@ Every feature is reachable through several surfaces (chat commands, the web UI, 
 - 🎯 **Habits**: daily and weekly tracking, streaks, completion heatmaps.
 - ⏳ **Life grid and journal**: lifespan visualization, daily mood/weather/notes, cross-module activity timelines.
 - 📍 **Footprints**: travel and location check-ins with ratings and journey statistics.
-- 🔔 **Webhooks**: inbound alert gateway with severity cards, Telegram Bot API drop-in compatibility and a durable retry queue. See [`docs/api.md`](docs/api.md#inbound-webhook-gateway).
-- 🗒️ **Notes and knowledge base**: Markdown notes with tags, captured from any channel (including voice and photo capture) and found with hybrid keyword + semantic search (pgvector); Markdown zip export and import. See [`docs/llm.md`](docs/llm.md#knowledge-search-and-embeddings).
+- 🔔 **Webhooks**: inbound alert gateway with severity cards, Telegram Bot API drop-in compatibility and a durable retry queue. See [`docs/api.md`](docs/api.md#webhooks).
+- 🗒️ **Notes and knowledge base**: Markdown notes with tags, captured from any channel (including voice and photo capture) and found with hybrid keyword + semantic search (pgvector); Markdown zip export and import. See [`docs/llm.md`](docs/llm.md#knowledge-search).
 - 🧠 **AI assistant and web search**: multi-turn threads, tool calling over your own data, live search and fact-checking (Tavily, with DuckDuckGo fallback), per-user model configuration, and weekly retrospectives. See [`docs/llm.md`](docs/llm.md).
-- 🛰️ **Autonomous agent**: scheduled and on-demand tool-calling runs with a step budget, human-in-the-loop approvals, deep procedural pipelines (weekly bookmark digest with multi-modal Kokoro TTS audio podcast compilation, monthly financial audit with spike analysis, portfolio target drift reconciliation, cash adequacy checks, habit consistency reviews), and deterministic analytical calculation engines. See [`docs/llm.md`](docs/llm.md#scheduled-agent-tasks-and-deep-procedural-pipelines).
+- 🛰️ **Autonomous agent**: scheduled and on-demand tool-calling runs with a step budget, human-in-the-loop approvals, deep procedural pipelines (weekly bookmark digest with multi-modal Kokoro TTS audio podcast compilation, monthly financial audit with spike analysis, portfolio target drift reconciliation, cash adequacy checks, habit consistency reviews), and deterministic analytical calculation engines. See [`docs/llm.md`](docs/llm.md#agent-runs-use-native-tool-calling).
 - 🔌 **MCP server**: exposes the same tools, resources and prompts to Claude Desktop, Cursor and other MCP clients over stdio or HTTP/SSE.
 - 🔊 **Voice replies**: `!say <text>` speaks into the room as a native Matrix voice message (Ogg Opus), synthesized by the bundled Kokoro server or by OpenAI/ElevenLabs. Each user picks a voice.
 - ⚙️ **Settings**: per-user timezone, default currency and voice, respected by every module.
@@ -108,31 +108,7 @@ deliberately refused on Matrix and point at the web app (see *Accounts and secur
 
 ## 🌐 REST API
 
-Endpoints are mounted under `/api/v1`. Authentication is an HttpOnly session cookie (browser, with strict `Origin` checks) or `Authorization: Bearer <token>`. Errors are always `{ "error": "...", "code": 400 }`.
-
-| Area | Base path | What it covers |
-|---|---|---|
-| Health | `/health/live`, `/health/ready` | Liveness and readiness probes (router root, no auth) |
-| Auth | `/auth/*` | Passkey ceremonies, logout, profile, authenticated media, recovery-code redemption |
-| Account | `/account/*` | Passkeys, linked chat identities (every channel), sessions, recovery, security events, AI config, webhook management |
-| To-dos, reminders | `/todos`, `/reminders` | CRUD with filters and pagination |
-| Finance | `/finance/*` | Transactions, summaries, categories, analytics |
-| Portfolio | `/portfolio/*` | Holdings, trades, cash, prices and quotes, alerts, history, audit-chain verification |
-| Recurring bills | `/recurring-bills` | Schedules and payments |
-| Bookmarks, habits | `/bookmarks`, `/habits` | CRUD, stats, heatmaps |
-| Life, journal, footprints | `/life/*`, `/footprints` | Lifespan grid, day entries, activity, check-ins |
-| AI | `/ai/*` | Chat, conversations, connectivity check, retrospective |
-| MCP | `/mcp/*` | HTTP/SSE transport and token management |
-| Inbound gateway | `/webhooks/:token`, `/bot<token>/sendMessage` | Generic and Telegram-compatible webhook receivers |
-| Link | `/link/*` | The landing page's inspect, claim and allowlisted signup calls |
-| Notes, knowledge | `/notes`, `/knowledge/search` | Note CRUD, tags, Markdown export/import, hybrid search |
-| Agent | `/agent/*` | Runs, approvals and scheduled tasks |
-| Media | `/storage/:key`, `/ocr/scan`, `/voice/transcribe` | Stored binaries (session or signed URL), receipt OCR, speech-to-text |
-| Settings, rooms | `/settings`, `/rooms` | Preferences and destination picker (Matrix rooms and configured linked channels) |
-| Admin | `/admin/*` | 20 hot-reloadable runtime settings, AES-256-GCM provider secrets, connectivity probes, audit log (`AdminSession` for reads, `AdminUser` 5-min step-up for writes/tests) |
-| Live events | `/events` | SSE stream scoped to the authenticated owner |
-
-`GET /api-docs/openapi.json` serves the generated OpenAPI 3.1 specification (committed as [`backend/openapi.json`](backend/openapi.json)); it is the authoritative endpoint list, and the frontend's TypeScript client is generated from it. Conventions, SSE events and authentication are in [`docs/api.md`](docs/api.md).
+[`backend/openapi.json`](backend/openapi.json) (served at `GET /api-docs/openapi.json`) is the endpoint list. Authentication and other conventions are in [`docs/api.md`](docs/api.md).
 
 ---
 
@@ -486,65 +462,6 @@ npm --prefix frontend run generate-api  # -> frontend/src/types/api.ts
 
 ---
 
-## 🏗️ Layout
-
-Cargo workspace with two members, plus a separate npm frontend.
-
-```
-backend/                      # crate `matrix-bot`: bot + embedded API, one binary
-├── migrations/               # forward-only SQL, applied at boot by sqlx::migrate!
-├── openapi.json              # generated; source of the frontend's types
-├── tests/architecture.rs     # enforces layer/dependency rules
-└── src/
-    ├── main.rs, app.rs       # composition roots; app::run owns startup and graceful shutdown
-    ├── config/               # environment config and boot-time validation
-    ├── domain/<feature>/     # pure rules and invariants (no I/O)
-    ├── application/<feature>/# services: use cases, transactions, events (AppServices)
-    ├── interface/            # everything that talks to the outside world
-    │   ├── http/             #   axum REST + SSE, DTOs, auth extractors
-    │   ├── chat/             #   BotModule command handlers per feature (channel-neutral)
-    │   ├── channels/         #   ChannelAdapter, registry, shared inbound pipeline, renderers
-    │   │   ├── matrix/       #     client, sync loop, E2EE, verification
-    │   │   ├── discord/      #     serenity gateway and slash commands
-    │   │   ├── telegram/     #     teloxide polling or webhook
-    │   │   └── email/        #     IMAP polling, SMTP replies
-    │   ├── events/           #   outbox delivery sinks
-    │   ├── jobs/             #   job handlers (reminder, briefing, portfolio, agent, knowledge, media)
-    │   └── mcp/              #   MCP protocol adapters
-    ├── jobs/                 # job runtime: workers, reaper, leader-elected scheduler
-    ├── events/               # events runtime: outbox listener, SSE hub, delivery dispatcher
-    ├── llm/                  # prompts, tool loop, tool registry (llm/tools/), agent engine (llm/agent/)
-    ├── infrastructure/
-    │   ├── postgres/         #   repositories, read models, account merge
-    │   ├── inference/        #   llm, ocr, stt, tts, embedding clients and provider testers
-    │   ├── crypto/           #   AES-256-GCM secret encryption
-    │   ├── storage/          #   local and S3 object storage
-    │   └── web/              #   outbound feeds, SSRF guard
-    ├── db/                   # pool, migration runner, test pools
-    └── utils/
-inference/                    # crate `matrix-bot-inference`: Axum server hosting local ONNX
-│                              # models (OCR, STT, TTS and embeddings), a separate binary and image
-contracts/                    # JSON fixtures each crate asserts for the wire formats it speaks
-frontend/                     # React 19 + Vite + Tailwind v4, built into backend/web/dist
-data/                         # runtime Matrix crypto store (SQLite, gitignored)
-docs/                         # architecture, database, api, llm; superpowers/ holds plans, specs, progress
-```
-
----
-
 ## 📚 Documentation
 
-| Document | Contents |
-|---|---|
-| [`AGENTS.md`](AGENTS.md) | Rules for coding agents: architecture, workflow, constraints, verification |
-| [`docs/README.md`](docs/README.md) | Index of the documentation and the conventions it follows |
-| [`docs/architecture.md`](docs/architecture.md) | Layers, runtimes, channels, accounts, settings, storage, knowledge base, configuration vault |
-| [`docs/database.md`](docs/database.md) | Schema and SQLx conventions, migrations, test databases |
-| [`inference/README.md`](inference/README.md) | The inference server: routes, models, provisioning |
-| [`docs/api.md`](docs/api.md) | REST/SSE conventions, authentication, webhooks, OpenAPI workflow |
-| [`docs/llm.md`](docs/llm.md) | LLM transport, tool loop, agent limits, MCP |
-| [`docs/superpowers/`](docs/superpowers/) | Plans, designs, progress and hand-off state, runbooks |
-| [`Design.md`](Design.md) | Frontend design system |
-| [`docs/brainstorming.md`](docs/brainstorming.md) | Feature ideation and future roadmap backlog |
-
-Near-term work: passkey autofill (conditional UI) on page load. Everything else is tracked in `docs/superpowers/HANDOFF.md`.
+[`docs/README.md`](docs/README.md) indexes the documentation. Coding agents start at [`AGENTS.md`](AGENTS.md).

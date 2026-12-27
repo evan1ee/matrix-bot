@@ -1,4 +1,4 @@
-//! The Telegram adapter (spec §8.3, plan C).
+//! The Telegram adapter.
 //!
 //! Bot API updates (messages, `/commands`, mentions, callback-query button
 //! presses) are normalized into `IncomingMessage`s for the shared pipeline.
