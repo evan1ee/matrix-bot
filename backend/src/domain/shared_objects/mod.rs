@@ -6,6 +6,7 @@
 //! so where a rule looks odd (`2027-02-31` is a date), it is Halo's.
 
 mod balance;
+mod currency;
 mod index;
 mod ledger;
 mod list;
@@ -13,6 +14,7 @@ mod operation;
 mod text;
 
 pub use balance::{settle_up, shares, Split, Transfer};
+pub use currency::{amount_text, decimals};
 pub use index::{IndexedRoot, ScanState};
 pub use ledger::{
     check_ledger, reduce_ledger, EntryValue, Expense, LedgerAction, LedgerEntry, LedgerRefusal,
@@ -82,6 +84,15 @@ impl ObjectKind {
 pub enum SharedObject {
     List(ListState),
     Ledger(LedgerState),
+}
+
+impl SharedObject {
+    pub fn kind(&self) -> ObjectKind {
+        match self {
+            Self::List(_) => ObjectKind::List,
+            Self::Ledger(_) => ObjectKind::Ledger,
+        }
+    }
 }
 
 /// Someone who takes part in a shared object: a Matrix user id Halo accepts.
