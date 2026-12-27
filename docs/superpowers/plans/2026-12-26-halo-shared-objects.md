@@ -16,8 +16,8 @@ Each slice is one branch that can ship without the next.
 |---|---|---|---|
 | 1 | `fix/halo-messages` | 1–3 | Badge notices ignored; quick AI answers arrive unedited |
 | 2a | `feat/halo-shared-rules` | 4–7 | Rules proven against Halo's cases; nothing visible |
-| 2b | `feat/halo-shared-read` | 8–13 | `!shared`, `!shared show`, AI read tools |
-| 3 | `feat/halo-shared-write` | 14–18 | Adding, ticking, expenses, undo |
+| 2b | `feat/halo-shared-rules` | 8–13 | `!shared`, `!shared show`, AI read tools |
+| 3 | `feat/halo-shared-rules` | 14–18 | Adding, ticking, expenses, undo |
 | 4 | `feat/halo-shared-briefing` | 19 | Assigned items in the morning briefing |
 
 ## Constraints for every task
@@ -335,14 +335,14 @@ pub enum LedgerReading { Complete(LedgerState), Partial { title: String, currenc
 
 - [x] (Task 9) Fixture: currency code to Apple's decimals, measured on macOS with `NumberFormatter` over `Locale.Currency.isoCurrencies`; the script goes in `contracts/halo/README.md`.
 - [x] (Task 9) `decimals(code) -> Option<u32>`: `None` for `ADP AFN ALL BYR CLF COP ESP HUF IDR IQD IRR ITL KPW LAK LBP LUF MGA MGF MMK MRO PKR RSD SLL SOS STD SYP TMM TRL UYW YER ZMK ZWD`, else `exponent_for`. A test walks the fixture: agree or be refused.
-- [ ] `parse_ledger_amount(text, currency)`: a currency code or symbol that does not fit the ledger is refused **before** `parse_amount`, which would strip it. `$` fits only currencies written with it. A comma that is not a thousands separator (`20,50`) is refused too: `parse_amount` drops commas and would read 2,050.
-- [ ] People are matched by id, then display name, then the part before `:`, among joined members. Two matches are an error. "Me" is the sender's id if joined, else the account's only linked id in the room, else a question.
-- [ ] Tests: `$20` for EUR and `20,50` are refused; `20 EUR`, `€20` and `1,234.50` work; `1.234` for JPY is refused; two members with the same name, an account with two linked ids in the room.
-- [ ] Commit `feat: add ledger amounts and people matching`.
+- [x] `parse_ledger_amount(text, currency)`: a currency code or symbol that does not fit the ledger is refused **before** `parse_amount`, which would strip it. `$` fits only currencies written with it. A comma that is not a thousands separator (`20,50`) is refused too: `parse_amount` drops commas and would read 2,050.
+- [x] People are matched by id, then display name, then the part before `:`, among joined members. Two matches are an error. "Me" is the sender's id if joined, else the account's only linked id in the room, else a question.
+- [x] Tests: `$20` for EUR and `20,50` are refused; `20 EUR`, `€20` and `1,234.50` work; `1.234` for JPY is refused; two members with the same name, an account with two linked ids in the room.
+- [x] Commit `feat: add ledger amounts and people matching`.
 
 ### Task 15: Write log and the write path
 
-**Files:** `backend/migrations/NNNN_shared_object_writes.sql`; `repositories/shared_object_writes.rs`; `application/shared_objects/{write,undo}.rs`; `domain/accounts/mod.rs` (`OWNED_TABLES`); `events/purge.rs`; `docs/database.md`.
+**Files:** `backend/migrations/0021_shared_object_writes.sql`; `repositories/shared_object_writes.rs`; `application/shared_objects/{write,undo}.rs`; `domain/accounts/mod.rs` (`OWNED_TABLES`); `events/purge.rs`; `docs/database.md`.
 
 ```sql
 CREATE TABLE shared_object_writes (
@@ -352,7 +352,7 @@ CREATE TABLE shared_object_writes (
     root_event_id TEXT NOT NULL,
     op_id         TEXT NOT NULL UNIQUE,
     op            TEXT NOT NULL,
-    entry_id      TEXT,
+    entry_id      TEXT NOT NULL,
     fingerprint   TEXT NOT NULL,
     status        TEXT NOT NULL CHECK (status IN ('pending', 'sent', 'failed')),
     event_id      TEXT,
@@ -364,22 +364,35 @@ CREATE INDEX idx_shared_object_writes_recent ON shared_object_writes (owner_id, 
 
 Port additions: `can_write(room)` (Halo will count the bot's operations there) and `send(room, OutgoingOperation) -> event id`.
 
-- [ ] Order, as in spec §8.2: resolve; `can_write`; read; refuse a `Partial` or unproven object; `check_list` / `check_ledger` as the bot; in one transaction take `pg_advisory_xact_lock` on (account, object), look for the fingerprint in the last 2 minutes and insert `pending`; commit; send at most 3 times in 15 s with the same `op_id`; mark the result.
-- [ ] If sending fails, read again and look for the `op_id` before saying it failed.
-- [ ] A `pending` row older than 60 s is resolved the same way by the next write or undo. A younger one answers "already being recorded". Undone and failed rows are not duplicates.
-- [ ] Undo takes the account's newest `item.add` or `expense.add` from the last 24 hours **within the current audience**, sends `item.remove` or `expense.void`, and sets `undone_at`.
-- [ ] Rows older than 30 days are purged in the hourly purge.
-- [ ] Tests with the fake port: response lost after acceptance; two identical requests at once; `allow_duplicate`; the same text again after an undo; a crash between commit and send; an unsigned device; closed list; full list and ledger; an undo in a group does not touch another room; account merge moves the rows; the row holds no text or amount.
-- [ ] Commit `feat: add to shared objects safely`.
+- [x] Order, as in spec §8.2: resolve; `can_write`; read; refuse a `Partial` or unproven object; `check_list` / `check_ledger` as the bot; in one transaction take `pg_advisory_xact_lock` on (account, object), look for the fingerprint in the last 2 minutes and insert `pending`; commit; send at most 3 times in 15 s with the same `op_id`; mark the result.
+- [x] If sending fails, read again and look for the `op_id` before saying it failed.
+- [x] A `pending` row older than 60 s is resolved the same way by the next write or undo. A younger one answers "already being recorded". Undone and failed rows are not duplicates.
+- [x] Undo takes the account's newest `item.add` or `expense.add` from the last 24 hours **within the current audience**, sends `item.remove` or `expense.void`, and sets `undone_at`.
+- [x] Rows older than 30 days are purged in the hourly purge.
+- [x] Tests with the fake port: response lost after acceptance; two identical requests at once; `allow_duplicate`; the same text again after an undo; a crash between commit and send; an unsigned device; closed list; full list and ledger; an undo in a group does not touch another room; account merge moves the rows; the row holds no text or amount.
+- [x] Commit `feat: add to shared objects safely`.
 
 ### Task 16: Sending through Matrix
 
 **Files:** `halo/{wire,port}.rs`; new `contracts/halo/bot_operations.json`.
 
-- [ ] `encode` builds `m.relates_to` (`m.reference`) and the envelope with `kind`, `v`, `op`, `op_id`, `data` and `via.requested_by`. The event type is `one.mbm.halo.interactive.update`.
-- [ ] `send_raw(…).with_transaction_id(op_id)`. `can_write` is true in an unencrypted room, else only if the bot's own device `is_cross_signed_by_owner()`. Unknown encryption state is false.
-- [ ] Tests: every encoded operation decodes with our own reader, changes the state as intended and matches the fixture; the fixture also passes through the conformance runner; the mock server sees the same transaction id on a retry; content over 16 KiB is refused.
-- [ ] Commit `feat: send shared object operations`.
+- [x] `encode` builds `m.relates_to` (`m.reference`) and the envelope with `kind`, `v`, `op`, `op_id`, `data` and `via.requested_by`. The event type is `one.mbm.halo.interactive.update`.
+- [x] `send_raw(…).with_transaction_id(op_id)`. `can_write` is true in an unencrypted room, else only if the bot's own device `is_cross_signed_by_owner()`. Unknown encryption state is false.
+- [x] Tests: every encoded operation decodes with our own reader, changes the state as intended and matches the fixture; the fixture also passes through the conformance runner; the mock server sees the same transaction id on a retry; content over 16 KiB is refused.
+- [x] Commit `feat: send shared object operations`.
+
+**Built differently (Tasks 14 to 16)**
+
+- The amount parser is in `domain/shared_objects/currency.rs`, not next to `people.rs`: it is a pure rule and needs the currency table there.
+- Besides `20,50`, it refuses `1,234` for a currency with three decimals, where the comma could mean either, and a space inside a number.
+- `domain/shared_objects/write.rs` holds what the bot may do (`Write`) and when a request changes nothing. `delivery.rs` logs and sends; `write.rs` and `undo.rs` build on it.
+- The port says `writes_as(room)` instead of `can_write`: the bot's own id if Halo counts it there. It also has `find_operation`, which looks for an `op_id` in the room.
+- An equal request within 2 minutes is not a repeat when the entry was removed since, or when it ticks an item: the item was read a moment ago and shows whether the tick is needed.
+- A name that is already ticked is not taken for another item. "milk" asked twice must not tick "Oat milk".
+- An undo is logged like any other change, so a lost answer or a crash while undoing is settled the same way. An entry somebody else removed is reported once; the next undo is about the addition before it.
+- If even the check after a failed send fails, the answer is "I don't know", not "probably not saved", and the row stays `pending`.
+- A list with unreadable changes can still be added to; the receipt says it is not certain. A ledger cannot.
+- Undo does not call an addition removed just because it cannot find it in a partly unreadable list: it may be among the changes it cannot read.
 
 ### Task 17: Write commands
 
