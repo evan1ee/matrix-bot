@@ -161,7 +161,10 @@ jobs:
         run: cargo test --package matrix-bot live_postgres -- --ignored --test-threads=1
 
       - name: Verify OpenAPI spec is up-to-date
+        # The checkout belongs to another user than this container's, and git
+        # refuses to read such a repository.
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           cargo run --bin generate-openapi
           git diff --exit-code backend/openapi.json
 
